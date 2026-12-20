@@ -45,63 +45,76 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
  * the node. Cleanup re-appends the node to its original slot so React's
  * unmount path never throws.
  */
-function useComposerInsertion(ref: { current: unknown }, active: boolean) {
+function useComposerInsertion(ref: { current: unknown }, active: boolean, uid: string) {
   const originalSlot = useRef<{ parent: HTMLElement; next: Node | null } | null>(null);
-  // Navigation away and back recreates the composer DOM; the card node is
-  // discarded with it and no React re-render fires, so the render-bound
-  // effect below never re-runs. A slow interval re-asserts insertion — cheap
-  // (three property reads when already inserted) and bounded to the footer
-  // item's own lifetime.
-  useEffect(() => {
-    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
-      return;
+
+  // Orphan reaper: moving DOM nodes out from under React occasionally leaves
+  // dead copies behind (React re-creates a host node when an error interrupts
+  // its commit; the abandoned node renders stale state with dead handlers —
+  // clicking an orphan's buttons does nothing). Any goal card in this pane
+  // that is not our live node is such a corpse and gets removed. The card
+  // now renders unconditionally (hidden when inactive), which prevents the
+  // create-by-delete cycle from arising in the first place; the reaper is
+  // the safety net for navigation rebuilds and legacy copies.
+  const reap = (node: HTMLElement) => {
+    for (let ancestor: HTMLElement | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor.querySelector('[data-testid="plugin-chat-footer-items"]')) {
+        for (const orphan of Array.from(ancestor.querySelectorAll("[data-goal-card]"))) {
+          if (orphan instanceof HTMLElement && orphan !== node && orphan.getAttribute("data-goal-card") !== uid) {
+            orphan.remove();
+          }
+        }
+        return;
+      }
     }
-    const reassert = () => {
-      const raw = ref.current as unknown;
-      const node = raw instanceof HTMLElement ? raw : null;
-      if (!node) {
-        return;
-      }
-      const host = insertionSlot(node);
-      if (!host) {
-        return;
-      }
-      if (node.parentNode === host.parent && node.nextSibling === host.before) {
-        return;
-      }
-      if (!originalSlot.current && node.parentElement && node.parentNode !== host.parent) {
-        originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
-      }
-      host.parent.insertBefore(node, host.before);
-    };
-    const interval = window.setInterval(reassert, 500);
-    return () => window.clearInterval(interval);
-  }, [active]);
-  // The insertion effect depends only on `active`: the 500ms re-assert
-  // interval already covers subtree rebuilds that recreate the node, so
-  // render-bound re-runs (every poll tick, every 4s) were pure churn.
-  useEffect(() => {
-    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
-      return;
-    }
+  };
+
+  const reassert = () => {
     const raw = ref.current as unknown;
     const node = raw instanceof HTMLElement ? raw : null;
     if (!node) {
       return;
     }
+    reap(node);
     const host = insertionSlot(node);
     if (!host) {
       return;
     }
-    if (node.parentNode !== host.parent || node.nextSibling !== host.before) {
-      if (!originalSlot.current && node.parentElement) {
-        originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
-      }
-      host.parent.insertBefore(node, host.before);
+    if (node.parentNode === host.parent && node.nextSibling === host.before) {
+      return;
     }
+    if (!originalSlot.current && node.parentElement && node.parentNode !== host.parent) {
+      originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
+    }
+    host.parent.insertBefore(node, host.before);
+  };
+
+  // The interval re-asserts insertion at 500ms: navigation away and back
+  // recreates the composer DOM without any React re-render, and this is the
+  // only mechanism that re-pins the card afterwards.
+  useEffect(() => {
+    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    const interval = window.setInterval(reassert, 500);
+    reassert();
+    return () => window.clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, uid]);
+
+  // Activation edge: insert immediately (the interval alone would leave a
+  // 500ms flash), and restore the node to its original slot when pinning
+  // deactivates so the in-flow footer position works again.
+  useEffect(() => {
+    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    reassert();
+    const raw = ref.current as unknown;
+    const node = raw instanceof HTMLElement ? raw : null;
     return () => {
       const slot = originalSlot.current;
-      if (slot && node.parentNode !== slot.parent) {
+      if (slot && node && node.parentNode !== slot.parent) {
         if (slot.next && slot.next.parentNode === slot.parent) {
           slot.parent.insertBefore(node, slot.next);
         } else {
@@ -110,7 +123,8 @@ function useComposerInsertion(ref: { current: unknown }, active: boolean) {
       }
       originalSlot.current = null;
     };
-  }, [active]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, uid]);
 }
 
 function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node | null } | null {
@@ -179,35 +193,13 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   const state = useAgentGoal(agentId);
   const [editing, setEditing] = useState(false);
   const cardRef = useRef<View>(null);
-  const pinnedActive = settings.status === "ready" && settings.values.statusPosition === "pinned" && Platform.OS === "web";
-  useComposerInsertion(cardRef, pinnedActive && Boolean(state.goal));
+  const uid = useRef(`goal-card-${agentId}`).current;
 
-  if (settings.status !== "ready") {
-    return null;
-  }
-  const position = settings.values.statusPosition;
+  const position = settings.status === "ready" ? settings.values.statusPosition : null;
   const pinned = position === "pinned" && Platform.OS === "web";
-  if (position !== "footer" && !pinned) {
-    return null;
-  }
-  if (!state.goal) {
-    return null;
-  }
-
-  const row = (
-    <GoalStatusRow
-      goal={state.goal}
-      theme={theme}
-      busy={state.busy}
-      editing={editing}
-      onEditStart={() => setEditing(true)}
-      onEditDone={() => setEditing(false)}
-      onPause={state.pause}
-      onResume={state.resume}
-      onClear={state.clear}
-      onEditSave={state.edit}
-    />
-  );
+  const inFooter = position === "footer";
+  const visible = Boolean(state.goal) && (pinned || inFooter) && settings.status === "ready";
+  useComposerInsertion(cardRef, visible && pinned, uid);
 
   const cardStyle = {
     flexDirection: "row" as const,
@@ -220,13 +212,36 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
     paddingVertical: 5,
   };
 
-  if (pinned) {
-    return (
-      <View style={[{ width: "100%", marginBottom: -2 }, cardStyle]} ref={cardRef}>
-        {row}
-      </View>
-    );
-  }
-
-  return <View style={[cardStyle, { marginTop: 8 }]}>{row}</View>;
+  // The card NEVER unmounts while the footer item lives: hiding with
+  // display:none keeps the host node alive, so React never re-creates it and
+  // the DOM insertion trick cannot leak dead copies. Without this, any
+  // goal-appearance toggle orphaned the moved node — and the orphan's
+  // buttons are dead, which is how Pause clicks vanished.
+  return (
+    <View
+      ref={cardRef}
+      {...({ dataSet: { goalCard: uid } } as Record<string, unknown>)}
+      style={[
+        { width: "100%" },
+        visible && pinned ? { marginBottom: -2 } : null,
+        visible && inFooter ? { marginTop: 8 } : null,
+        visible ? cardStyle : { display: "none" as const },
+      ]}
+    >
+      {state.goal ? (
+        <GoalStatusRow
+          goal={state.goal}
+          theme={theme}
+          busy={state.busy}
+          editing={editing}
+          onEditStart={() => setEditing(true)}
+          onEditDone={() => setEditing(false)}
+          onPause={state.pause}
+          onResume={state.resume}
+          onClear={state.clear}
+          onEditSave={state.edit}
+        />
+      ) : null}
+    </View>
+  );
 }
