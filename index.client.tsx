@@ -18,6 +18,9 @@ import {
 import { parseGoalCommand } from "./shared/parse";
 import { GoalItem } from "./client/goal-item";
 import { GoalScreen } from "./client/goal-screen";
+import { GoalFooter } from "./client/goal-footer";
+import { GoalPillItem } from "./client/goal-pill";
+import { GoalSettingsScreen } from "./client/goal-settings-screen";
 import { goalText } from "./client/i18n";
 
 const SCREEN_ID = "goal-command";
@@ -40,7 +43,7 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
           agentTitle,
           objective: command.objective,
           maxNudges: command.maxNudges,
-          sourceText: `/goal ${context.args.trim()}`,
+          sourceText: context.args.trim(),
         });
         return;
       case "schedule":
@@ -107,6 +110,27 @@ export default function contribute(client: PluginClientContext) {
     id: SCREEN_ID,
     title: goalText.message("command.sidebarLabel"),
     Component: GoalsSidebarItem,
+  });
+
+  client.addSettingsScreen({
+    id: "goal-settings",
+    title: goalText.message("settings.title"),
+    icon: "Target",
+    Component: GoalSettingsScreen,
+  });
+
+  if (!client.addChatFooterItem) {
+    return () => {};
+  }
+  client.addChatFooterItem({
+    id: "goal-status",
+    Component: GoalFooter,
+  });
+
+  client.addComposerPillItem({
+    id: "goal-status-pill",
+    title: goalText.message("command.sidebarLabel"),
+    Component: GoalPillItem,
   });
 
   client.addCommandCenterItem({

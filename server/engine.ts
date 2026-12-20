@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PluginHandlerContext, PluginTurnOutcome } from "@getpaseo/plugin/server";
 import { execCommand } from "@getpaseo/plugin/server";
+import type { PaseoAgentSendOptions as SendMessageOptions } from "@getpaseo/client";
 import {
   DEFAULT_MAX_NUDGES,
   GOAL_ITEM_KIND,
@@ -11,11 +12,35 @@ import {
   type ScheduleSpec,
 } from "../shared/goal";
 import { latestOutputText } from "./inspect";
-import { buildContinueMessage, buildKickoffMessage, buildScheduledPrompt } from "./messages";
+import { buildContinueMessage, buildGoalInstructions, buildScheduledPrompt } from "./messages";
 import { getGoal, listGoals, putGoal, removeGoal } from "./state";
+import type { PluginSettings } from "@getpaseo/plugin/server";
+import type { goalSettingsSchema, InstructionsDisplay } from "../shared/settings";
 
 const LOG_PREFIX = "[goal-command]";
 const OBJECTIVE_LIMIT = 4000;
+
+let settingsHandle: PluginSettings<typeof goalSettingsSchema> | null = null;
+
+/** Called once from index.server.ts after registerSettings. */
+export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>): void {
+  settingsHandle = settings;
+}
+
+async function readInstructionsDisplay(): Promise<InstructionsDisplay> {
+  if (!settingsHandle) {
+    return "chip";
+  }
+  try {
+    const state = await settingsHandle.read();
+    if (state.status === "ready") {
+      return state.values.instructionsDisplay;
+    }
+  } catch (error) {
+    console.error(`${LOG_PREFIX} settings read failed: ${String(error)}`);
+  }
+  return "chip";
+}
 
 type Paseo = PluginHandlerContext["paseo"];
 
@@ -33,13 +58,57 @@ export async function appendGoalItem(paseo: Paseo, agentId: string, data: GoalIt
   }
 }
 
-async function sendToAgent(paseo: Paseo, agentId: string, text: string): Promise<boolean> {
+async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?: SendMessageOptions): Promise<boolean> {
   try {
-    await paseo.agents.ref(agentId).send(text, { activeTurnBehavior: "steer" });
+    await paseo.agents.ref(agentId).send(text, { activeTurnBehavior: "steer", ...options });
     return true;
   } catch (error) {
     console.error(`${LOG_PREFIX} send failed agent=${agentId}: ${String(error)}`);
     return false;
+  }
+}
+
+/**
+ * Kickoff send: user's verbatim `/goal ...` line is the bubble text. The goal
+ * instructions travel per the plugin settings — as a text/plain attachment
+ * ("chip"), appended inline ("inline"), or not at all ("hidden"). Hosts that
+ * reject attachments (older daemon/provider) fall back to the plain sourceText
+ * send; the agent still learns the marker protocol from the first continue
+ * message, which always carries it.
+ */
+async function sendKickoff(
+  paseo: Paseo,
+  agentId: string,
+  goal: Goal,
+  sourceText: string,
+  display: InstructionsDisplay,
+): Promise<boolean> {
+  const instructions = buildGoalInstructions(goal);
+  if (display === "inline") {
+    return sendToAgent(paseo, agentId, `${sourceText}\n\n${instructions}`);
+  }
+  if (display === "hidden") {
+    return sendToAgent(paseo, agentId, sourceText);
+  }
+  try {
+    await paseo.agents.ref(agentId).send(sourceText, {
+      activeTurnBehavior: "steer",
+      attachments: [
+        {
+          type: "text",
+          mimeType: "text/plain",
+          text: instructions,
+          title: "Goal instructions",
+          contextKind: "goal-instructions",
+        },
+      ],
+    });
+    return true;
+  } catch (error) {
+    console.error(
+      `${LOG_PREFIX} attachment send rejected agent=${agentId}: ${String(error)}; falling back to plain message`,
+    );
+    return sendToAgent(paseo, agentId, sourceText);
   }
 }
 
@@ -48,7 +117,7 @@ export interface SetGoalInput {
   agentTitle?: string;
   objective: string;
   maxNudges?: number;
-  /** Verbatim `/goal ...` text sent to the agent so the bubble shows what the user typed. */
+  /** Verbatim `/goal` arguments (no command prefix) sent as the bubble text. */
   sourceText: string;
 }
 
@@ -80,9 +149,8 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     objective,
     maxNudges: goal.maxNudges,
   });
-  // Bubble leads with the user's verbatim `/goal ...` line, then the
-  // goal-mode instructions (providers like omp have no native /goal).
-  const sent = await sendToAgent(paseo, goal.agentId, buildKickoffMessage(goal, input.sourceText));
+  const display = await readInstructionsDisplay();
+  const sent = await sendKickoff(paseo, goal.agentId, goal, input.sourceText, display);
   if (!sent) {
     await appendGoalItem(paseo, goal.agentId, {
       phase: "notice",
@@ -210,6 +278,37 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
 
 export async function listAllGoals(): Promise<Goal[]> {
   return listGoals();
+}
+
+export async function updateGoal(paseo: Paseo, agentId: string, rawObjective: string): Promise<Goal | null> {
+  const objective = rawObjective.trim().slice(0, OBJECTIVE_LIMIT);
+  if (objective.length === 0) {
+    await appendGoalItem(paseo, agentId, {
+      phase: "notice",
+      reason: "目标不能为空。 · Objective must not be empty.",
+    });
+    return null;
+  }
+  const goal = await getGoal(agentId);
+  if (!goal) {
+    await appendGoalItem(paseo, agentId, {
+      phase: "notice",
+      reason: "当前 agent 没有目标。 · No goal for this agent.",
+    });
+    return null;
+  }
+  if (objective === goal.objective) {
+    return goal;
+  }
+  const updated: Goal = { ...goal, objective, updatedAt: new Date().toISOString() };
+  await putGoal(updated);
+  await appendGoalItem(paseo, agentId, {
+    phase: "edited",
+    objective,
+    reason: "目标已更新 · objective updated",
+  });
+  console.log(`${LOG_PREFIX} goal edited agent=${agentId}`);
+  return updated;
 }
 
 export interface ScheduleGoalInput {

@@ -24,12 +24,11 @@ function markerInstructions(zh: boolean): string {
 }
 
 /**
- * First message for a new goal: the user's verbatim `/goal ...` line (so the
- * chat bubble leads with what they typed — same trick codex-goal uses for
- * providers with a native /goal) followed by the goal-mode instructions the
- * agent needs, since providers like omp have no native /goal command.
+ * Instructions for a new goal, delivered as a text/plain attachment on the
+ * user's verbatim `/goal ...` message — the bubble shows only what they
+ * typed; the attachment renders as a small chip but still reaches the agent.
  */
-export function buildKickoffMessage(goal: Goal, sourceText: string): string {
+export function buildGoalInstructions(goal: Goal): string {
   const body = usesCJK(goal.objective)
     ? [
         "🎯 已进入目标模式（goal mode）。",
@@ -49,7 +48,7 @@ export function buildKickoffMessage(goal: Goal, sourceText: string): string {
         "",
         markerInstructions(false),
       ].join("\n");
-  return `${sourceText}\n\n${body}`;
+  return body;
 }
 
 export function buildContinueMessage(goal: Goal, nudgeNumber: number): string {

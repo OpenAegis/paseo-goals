@@ -2,12 +2,14 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import {
   clearGoal,
   handleTurnEnded,
+  initEngine,
   listAllGoals,
   pauseGoal,
   resumeGoal,
   scheduleGoal,
   setGoal,
   showStatus,
+  updateGoal,
 } from "./server/engine";
 import {
   goalClearRpc,
@@ -17,11 +19,15 @@ import {
   goalScheduleRpc,
   goalSetRpc,
   goalStatusRpc,
+  goalUpdateRpc,
 } from "./shared/goal";
+import { goalSettings } from "./shared/settings";
 
 const LOG_PREFIX = "[goal-command]";
 
 export default function contribute(server: PluginServerContext) {
+  initEngine(server.registerSettings(goalSettings));
+
   server.handle(goalSetRpc, async (input, { paseo }) => {
     const goal = await setGoal(paseo, input);
     return { ok: goal !== null, goal };
@@ -44,6 +50,11 @@ export default function contribute(server: PluginServerContext) {
 
   server.handle(goalResumeRpc, async ({ agentId }, { paseo }) => {
     const goal = await resumeGoal(paseo, agentId);
+    return { ok: goal !== null, goal };
+  });
+
+  server.handle(goalUpdateRpc, async ({ agentId, objective }, { paseo }) => {
+    const goal = await updateGoal(paseo, agentId, objective);
     return { ok: goal !== null, goal };
   });
 

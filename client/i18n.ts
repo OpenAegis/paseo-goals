@@ -29,6 +29,7 @@ export const goalText = defineTranslations({
         failed: { label: "Turn failed" },
         limit: { label: "Limit reached" },
         scheduled: { label: "Scheduled" },
+        edited: { label: "Goal edited" },
         notice: { label: "Notice" },
       },
       captions: {
@@ -40,6 +41,32 @@ export const goalText = defineTranslations({
         resume: "Resume",
         clear: "Clear",
         openAgent: "Open agent",
+        edit: "Edit",
+        save: "Save",
+        cancel: "Cancel",
+      },
+      settings: {
+        title: "Goal Command",
+        instructionsDisplayLabel: "Goal instructions delivery",
+        instructionsDisplayHint:
+          "How the goal-mode instructions reach the agent. Chip attaches them to your verbatim message; Hidden sends nothing extra (the agent learns the protocol from the first continue message); Inline appends them to the message text.",
+        chip: "Attachment chip",
+        hidden: "Hidden",
+        inline: "Inline in message",
+        statusPositionLabel: "Goal status position",
+        statusPositionHint:
+          "Where the per-agent goal status appears: a footer card at the bottom of the chat, or a compact pill above the composer.",
+        positionFooter: "Chat footer card",
+        positionPill: "Composer pill",
+      },
+      preview: {
+        title: "Preview",
+        objective: "Publish the goal plugin",
+        footerHint: "How the footer card looks at the bottom of the chat:",
+        pillHint: "How the pill looks above the composer:",
+      },
+      footer: {
+        loading: "…",
       },
       common: {
         autoContinue: "auto-continue {{value}}",
@@ -78,6 +105,7 @@ export const goalText = defineTranslations({
         failed: { label: "轮次失败" },
         limit: { label: "已达上限" },
         scheduled: { label: "已创建定时" },
+        edited: { label: "目标已更新" },
         notice: { label: "提示" },
       },
       captions: {
@@ -89,6 +117,32 @@ export const goalText = defineTranslations({
         resume: "恢复",
         clear: "清除",
         openAgent: "打开代理",
+        edit: "编辑",
+        save: "保存",
+        cancel: "取消",
+      },
+      settings: {
+        title: "目标命令",
+        instructionsDisplayLabel: "目标指令投递方式",
+        instructionsDisplayHint:
+          "目标模式指令如何送达代理。附件：指令作为附件挂在你的原文消息上；隐藏：不发送额外内容（代理从第一条续跑消息中学习协议）；内联：指令直接附加在消息文本中。",
+        chip: "附件",
+        hidden: "隐藏",
+        inline: "内联在消息中",
+        statusPositionLabel: "目标状态位置",
+        statusPositionHint:
+          "每个代理的目标状态显示位置：对话底部的状态卡，或输入框上方的紧凑胶囊。",
+        positionFooter: "对话底部卡片",
+        positionPill: "输入框胶囊",
+      },
+      preview: {
+        title: "预览",
+        objective: "发布 goal 插件",
+        footerHint: "对话底部状态卡效果：",
+        pillHint: "输入框上方胶囊效果：",
+      },
+      footer: {
+        loading: "…",
       },
       common: {
         autoContinue: "自动续跑 {{value}}",

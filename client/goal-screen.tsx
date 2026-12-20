@@ -1,5 +1,6 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { useRpc, useTranslation } from "@getpaseo/plugin/client";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import {
@@ -160,7 +161,15 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
         >
           {agentTitle}
         </Text>
-        <Text style={{ color: statusColor, fontSize: 12, fontWeight: "600" }}>
+        <Text
+          style={{
+            color: statusColor,
+            fontSize: 10,
+            fontWeight: "700",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+          }}
+        >
           {t(`status.${goal.status}`)}
         </Text>
       </View>
@@ -177,14 +186,14 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {goal.status === "active" ? (
-          <ActionButton label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} />
+          <ActionButton icon="Pause" label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} />
         ) : null}
         {goal.status === "paused" ? (
-          <ActionButton label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} />
+          <ActionButton icon="Play" label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} />
         ) : null}
-        <ActionButton label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} />
+        <ActionButton icon="Trash2" label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} />
         {onOpen ? (
-          <ActionButton label={t("buttons.openAgent")} theme={theme} disabled={false} onPress={onOpen} />
+          <ActionButton icon="ArrowRight" label={t("buttons.openAgent")} theme={theme} disabled={false} onPress={onOpen} />
         ) : null}
       </View>
     </View>
@@ -192,13 +201,14 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
 }
 
 interface ActionButtonProps {
+  icon: string;
   label: string;
   theme: PluginScreenProps["theme"];
   disabled: boolean;
   onPress(): void;
 }
 
-function ActionButton({ label, theme, disabled, onPress }: ActionButtonProps) {
+function ActionButton({ icon, label, theme, disabled, onPress }: ActionButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -206,17 +216,22 @@ function ActionButton({ label, theme, disabled, onPress }: ActionButtonProps) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={4}
       style={({ pressed }) => ({
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 6,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 4,
         borderWidth: 1,
         borderColor: theme.colors.border,
         backgroundColor: pressed ? theme.colors.surface2 : theme.colors.surface0,
-        opacity: disabled ? 0.5 : 1,
+        opacity: disabled ? 0.6 : 1,
       })}
     >
-      <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>{label}</Text>
+      <Icon name={icon} size={12} color={theme.colors.foreground} />
+      <Text style={{ color: theme.colors.foreground, fontSize: 12, lineHeight: 16 }}>{label}</Text>
     </Pressable>
   );
 }

@@ -37,6 +37,7 @@ export const goalItemPhaseSchema = z.enum([
   "failed",
   "limit",
   "scheduled",
+  "edited",
   "notice",
 ]);
 export type GoalItemPhase = z.infer<typeof goalItemPhaseSchema>;
@@ -63,7 +64,7 @@ export const goalSetRpc = defineRpc({
     agentTitle: z.string().optional(),
     objective: z.string(),
     maxNudges: z.number().int().min(1).max(100).optional(),
-    /** Verbatim `/goal ...` text echoed to the agent so the chat bubble shows what the user typed. */
+    /** The user's verbatim `/goal` arguments (no command prefix) echoed to the agent as the bubble text. */
     sourceText: z.string().min(1),
   }),
   output: goalResultSchema,
@@ -84,6 +85,15 @@ export const goalClearRpc = defineRpc({
 export const goalPauseRpc = defineRpc({
   name: "goal.pause",
   input: z.object({ agentId: z.string() }),
+  output: goalResultSchema,
+});
+
+export const goalUpdateRpc = defineRpc({
+  name: "goal.update",
+  input: z.object({
+    agentId: z.string(),
+    objective: z.string().min(1),
+  }),
   output: goalResultSchema,
 });
 

@@ -1,5 +1,6 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { useTranslation } from "@getpaseo/plugin/client";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { GoalItemData, GoalItemPhase } from "../shared/goal";
@@ -14,6 +15,22 @@ interface PhaseMeta {
   caption?: CaptionKey;
 }
 
+const PHASE_ICON: Record<GoalItemPhase, string> = {
+  set: "Target",
+  status: "Info",
+  nudge: "Forward",
+  complete: "CircleCheck",
+  blocked: "OctagonAlert",
+  paused: "Pause",
+  resumed: "Play",
+  cleared: "Trash2",
+  failed: "CircleX",
+  limit: "OctagonAlert",
+  scheduled: "Clock",
+  edited: "Pencil",
+  notice: "CircleDot",
+};
+
 const PHASE_META: Record<GoalItemPhase, PhaseMeta> = {
   set: { tone: "accent", caption: "captions.sentAsGoal" },
   status: { tone: "accent" },
@@ -26,6 +43,7 @@ const PHASE_META: Record<GoalItemPhase, PhaseMeta> = {
   failed: { tone: "danger" },
   limit: { tone: "danger" },
   scheduled: { tone: "accent", caption: "captions.scheduledGoalCreated" },
+  edited: { tone: "accent" },
   notice: { tone: "muted" },
 };
 
@@ -61,7 +79,13 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
           justifyContent: "space-between",
           gap: 8,
         },
-        label: { color: tone, fontSize: 12, fontWeight: "600" },
+        label: {
+          color: tone,
+          fontSize: 10,
+          fontWeight: "700",
+          textTransform: "uppercase",
+          letterSpacing: 0.5,
+        },
         counter: { color: theme.colors.foregroundMuted, fontSize: 11 },
         objective: { color: theme.colors.foreground, fontSize: 13, lineHeight: 18 },
         detail: { color: theme.colors.foregroundMuted, fontSize: 12, lineHeight: 16 },
@@ -79,7 +103,6 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
           backgroundColor: tone,
         },
         captionText: { color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15 },
-        captionObjective: { color: theme.colors.foreground, fontSize: 11, lineHeight: 15 },
       }),
     [theme, tone],
   );
@@ -92,15 +115,10 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
         : null;
 
   if (meta.caption) {
-    const objective =
-      data.objective && data.objective.length > 80
-        ? `${data.objective.slice(0, 80)}…`
-        : data.objective;
     return (
       <View style={styles.captionRow}>
         <View style={styles.captionDot} />
         <Text style={styles.captionText}>{t(meta.caption)}</Text>
-        {objective ? <Text style={styles.captionObjective} numberOfLines={1}>· {objective}</Text> : null}
       </View>
     );
   }
@@ -116,7 +134,10 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.label}>{t(`phase.${data.phase}.label`)}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Icon name={PHASE_ICON[data.phase]} size={12} color={tone} />
+          <Text style={styles.label}>{t(`phase.${data.phase}.label`)}</Text>
+        </View>
         {counter ? (
           <Text style={styles.counter}>{t("common.autoContinue", { value: counter })}</Text>
         ) : null}
