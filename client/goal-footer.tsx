@@ -42,15 +42,17 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
  * pane via ancestor climbing for split-view.
  */
 
-interface FixedSlot {
-  left: number;
-  top: number;
-  width: number;
+interface ComposerColumn {
+  parent: HTMLElement;
+  before: Node | null;
 }
 
-function measureSlot(node: HTMLElement, cardHeight: number): FixedSlot | null {
-  // Split-view safety: use the message input inside THIS pane, not the first
-  // in document order.
+/**
+ * Locates the composer column: the input root's highest narrow (input-width)
+ * ancestor free of timeline rows. Identical to the pre-fixed insertion
+ * geometry — the column is where in-flow rows (pill track excluded) live.
+ */
+function composerColumn(node: HTMLElement): ComposerColumn | null {
   let input: Element | null = null;
   for (let ancestor: HTMLElement | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
     const scoped = ancestor.querySelector('[data-testid="message-input-root"]');
@@ -65,39 +67,81 @@ function measureSlot(node: HTMLElement, cardHeight: number): FixedSlot | null {
   if (!(input instanceof HTMLElement)) {
     return null;
   }
-  const rect = input.getBoundingClientRect();
-  if (rect.width === 0) {
+  const inputWidth = input.getBoundingClientRect().width;
+  if (inputWidth === 0) {
     return null;
   }
-  // The host's native rhythm: 10px above the input, matching the pill-to-input
-  // gap exactly, so with-card and no-card layouts share one spacing cadence.
-  return { left: rect.left, top: rect.top - cardHeight - 10, width: rect.width };
+  let host: HTMLElement | null = null;
+  let cursor: HTMLElement | null = input.parentElement;
+  while (cursor && cursor !== document.body) {
+    if (cursor.querySelector("[data-history-row-id]")) {
+      break;
+    }
+    if (host && Math.abs(cursor.getBoundingClientRect().width - inputWidth) >= 2) {
+      break;
+    }
+    host = cursor;
+    cursor = cursor.parentElement;
+  }
+  if (!host || !host.contains(input)) {
+    return null;
+  }
+  return { parent: host, before: host.firstChild };
 }
 
-function useFixedPinning(
-  ref: { current: unknown },
-  active: boolean,
-): void {
+/**
+ * Pinned rendering, final architecture: a foreign placeholder div the host
+ * React tree never owns is inserted in-flow at the top of the composer
+ * column. It EXPANDS the layout — spacing comes from real layout, exactly
+ * like the in-flow insertion did — while the React-rendered card floats
+ * over it with position:fixed, aligned to the placeholder's rect every
+ * 500ms. Neither node ever crosses ownership lines: the placeholder is
+ * foreign from birth (React never inserts/removes/reorders it), the card
+ * never moves in the DOM. The earlier variants each died on one of those
+ * violations: moving the React card broke commits with removeChild crashes
+ * and dead duplicates; a bare fixed overlay cannot grow the dead zone, so
+ * the card covered the pill track whenever the pill rendered.
+ */
+function useFixedPinning(ref: { current: unknown }, active: boolean): void {
   useEffect(() => {
     if (!active || Platform.OS !== "web" || typeof document === "undefined") {
       return;
     }
+    const placeholder = document.createElement("div");
+    placeholder.setAttribute("data-goal-card-placeholder", "true");
+    placeholder.style.cssText = "width:100%;flex-shrink:0;pointer-events:none;margin-bottom:-2px;";
+
     const apply = () => {
       const raw = ref.current as unknown;
       const node = raw instanceof HTMLElement ? raw : null;
       if (!node) {
         return;
       }
-      const slot = measureSlot(node, node.getBoundingClientRect().height || 34);
-      if (!slot) {
+      const col = composerColumn(node);
+      if (!col) {
+        return;
+      }
+      // assert placeholder position (navigation rebuilds the column)
+      if (placeholder.parentNode !== col.parent || placeholder.nextSibling !== col.before) {
+        col.parent.insertBefore(placeholder, col.before);
+      }
+      // height sync: the placeholder reserves exactly the card's height.
+      // The column's 12px flex gap supplies spacing on both sides; the -2px
+      // bottom margin trims the card-to-input side back to the host's native
+      // 10px pill-to-input rhythm, so with-card and no-card gaps match.
+      const cardHeight = node.getBoundingClientRect().height || 34;
+      placeholder.style.height = `${cardHeight}px`;
+      const rect = placeholder.getBoundingClientRect();
+      if (rect.width === 0) {
         return;
       }
       node.style.position = "fixed";
-      node.style.left = `${slot.left}px`;
-      node.style.top = `${slot.top}px`;
-      node.style.width = `${slot.width}px`;
+      node.style.left = `${rect.left}px`;
+      node.style.top = `${rect.top}px`;
+      node.style.width = `${rect.width}px`;
     };
     const clear = () => {
+      placeholder.remove();
       const raw = ref.current as unknown;
       const node = raw instanceof HTMLElement ? raw : null;
       if (!node) {
@@ -109,9 +153,6 @@ function useFixedPinning(
       node.style.width = "";
     };
     apply();
-    // Re-measure on viewport changes plus a slow cadence: sidebar toggles and
-    // pill appearance shift the input without a resize event. 500ms is cheap
-    // (four style writes) and bounded to this footer item's lifetime.
     const interval = window.setInterval(apply, 500);
     window.addEventListener("resize", apply);
     return () => {
@@ -144,8 +185,8 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface1,
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: inFooter ? 12 : 10,
+    paddingVertical: inFooter ? 8 : 5,
   };
 
   // The card NEVER unmounts while the footer item lives: hiding with
@@ -174,6 +215,7 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
           onResume={state.resume}
           onClear={state.clear}
           onEditSave={state.edit}
+          variant={inFooter ? "card" : "compact"}
         />
       ) : null}
     </View>
