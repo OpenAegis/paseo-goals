@@ -73,13 +73,13 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   }
   const state = useAgentGoal(agentId);
   const [editing, setEditing] = useState(false);
+  const pinnedBottom = useComposerBottomOffset();
 
   if (settings.status !== "ready") {
     return null;
   }
   const position = settings.values.statusPosition;
   const pinned = position === "pinned" && Platform.OS === "web";
-  const pinnedBottom = useComposerBottomOffset();
   if (position !== "footer" && !pinned) {
     return null;
   }
