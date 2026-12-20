@@ -24,7 +24,7 @@ import { GoalSettingsScreen } from "./client/goal-settings-screen";
 import { KickoffMessage } from "./client/kickoff-message";
 import { goalText } from "./client/i18n";
 import { z } from "zod";
-import { goalAttachmentSource } from "./shared/attachment";
+import { goalAttachmentSource } from "./client/attachment";
 
 const SCREEN_ID = "goal-command";
 
