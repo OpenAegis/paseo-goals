@@ -23,6 +23,7 @@ import {
 } from "./shared/goal";
 import { goalSettings } from "./shared/settings";
 import { goalSearchRpc } from "./shared/attachment";
+import { GOAL_AGENT_TOOLS } from "./server/tools";
 
 const LOG_PREFIX = "[goal-command]";
 
@@ -54,8 +55,8 @@ export default function contribute(server: PluginServerContext) {
     return { ok: goal !== null, goal };
   });
 
-  server.handle(goalUpdateRpc, async ({ agentId, objective }, { paseo }) => {
-    const goal = await updateGoal(paseo, agentId, objective);
+  server.handle(goalUpdateRpc, async ({ agentId, objective, maxNudges }, { paseo }) => {
+    const goal = await updateGoal(paseo, agentId, objective, maxNudges);
     return { ok: goal !== null, goal };
   });
 
@@ -99,6 +100,10 @@ export default function contribute(server: PluginServerContext) {
 
   server.handle(goalScheduleRpc, async (input, { paseo }) => {
     return scheduleGoal(paseo, input);
+  });
+
+  server.addHook("agent.open.before", async ({ request }) => {
+    return { ...request, tools: [...request.tools, ...GOAL_AGENT_TOOLS] };
   });
 
   server.on("agent.turn_ended", async (event, { paseo }) => {

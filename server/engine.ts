@@ -95,6 +95,8 @@ export interface SetGoalInput {
   maxNudges?: number;
   /** Verbatim user input including the `/goal` prefix. */
   sourceText: string;
+  /** Tool-originated goals skip the kickoff user message — the agent is already mid-turn with context. */
+  skipKickoff?: boolean;
 }
 
 export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal | null> {
@@ -118,7 +120,7 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     nudges: 0,
     maxNudges: input.maxNudges ?? DEFAULT_MAX_NUDGES,
     consecutiveFailures: 0,
-    kickoffText: input.sourceText,
+    ...(input.sourceText ? { kickoffText: input.sourceText } : {}),
   };
   await putGoal(goal);
   await appendGoalItem(paseo, goal.agentId, {
@@ -126,7 +128,9 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     objective,
     maxNudges: goal.maxNudges,
   });
-  const sent = await sendKickoff(paseo, goal.agentId, goal, input.sourceText);
+  const sent = input.skipKickoff
+    ? true
+    : await sendKickoff(paseo, goal.agentId, goal, input.sourceText);
   if (!sent) {
     await appendGoalItem(paseo, goal.agentId, {
       phase: "notice",
