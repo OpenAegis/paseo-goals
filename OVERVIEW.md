@@ -4,11 +4,13 @@ Real goal mode for Paseo: an agent keeps working on one objective across turns u
 
 ## Features
 
-- **Persistent goals per agent.** `/goal <objective>` stores a goal for the current agent and echoes your original `/goal ...` text to it as the message — the chat bubble shows exactly what you typed. The marker protocol is taught by the auto-continue messages. After every turn the plugin inspects the agent's last output and either nudges it to continue, marks the goal completed, blocked, or paused.
+- **Persistent goals per agent.** `/goal <objective>` stores a goal for the current agent. The chat message is your verbatim `/goal ...` text; the full goal-mode instructions travel as a text/plain attachment, so the bubble stays clean while the agent still receives the complete protocol. After every turn the plugin inspects the agent's last output and either nudges it to continue, marks the goal completed, blocked, or paused.
 - **Lifecycle subcommands.** `/goal status`, `/goal pause`, `/goal resume`, `/goal clear` (aliases: `stop`, `off`, `cancel`). `/goal` with no arguments shows status.
-- **Nudge limit.** Goals auto-continue up to `--max=N` times (default 20, range 1–100). Reaching the limit marks the goal blocked. Three consecutive failed turns pause the goal automatically; a canceled turn pauses it too.
+- **Auto-continue, unlimited by default.** Goals keep nudging the agent until it completes or gets blocked — no limit unless you pass `--max=N`. Three consecutive failed sends pause the goal automatically; a canceled turn pauses it too. Continue messages never appear in the chat (erased by a timeline transformer); only the goal status pill/card shows progress.
 - **Goals screen.** A sidebar "Goals" entry (Target icon) and a Command Center item open a screen listing every goal with status badges, nudge counters, Pause/Resume/Clear buttons, and an "Open agent" jump.
-- **Timeline items.** Goal phase events (set, nudge, complete, blocked, paused, resumed, cleared, failed, limit, scheduled, notice) render as compact cards in the agent's timeline.
+- **Chat-native UI.** The `/goal` message renders with an inline 🎯 goal badge (timeline transformer); instructions visibility is a display-layer setting (`chip`/`hidden`/`inline`). A per-agent status control shows the live goal: composer pill (default), scrolling chat footer, or a pinned-experimental position — switchable in settings. Objective editing (inline, no nudge reset), Pause/Resume/Clear from the pill popover or footer. Settings screen with a live interactive preview.
+- **Goal attachment source.** The composer "+" menu can attach a structured snapshot of any agent's goal as prompt context.
+- **Timeline items.** Goal phase events render as compact cards in the agent's timeline.
 - **Scheduled goals.** `/goal --every 30m <objective>` or `--cron "0 9 * * *" <objective>` registers a `paseo schedule` that starts a fresh agent run with the objective on that cadence. See flags below.
 
 ## Marker protocol
@@ -24,7 +26,7 @@ The scanner checks the last ~3 non-empty lines of the latest assistant output (m
 
 ```
 /goal <objective>                                   set/replace this agent's goal
-/goal --max=20 <objective>                          custom nudge limit (1–100)
+/goal --max=N <objective>                           cap auto-continues (default: unlimited)
 /goal status | pause | resume | clear               lifecycle
 /goal --every <dur> [flags] <objective>            recurring scheduled goal
 /goal --cron <expr> [flags] <objective>            cron scheduled goal
