@@ -42,11 +42,16 @@ const PHASE_TONE: Record<GoalItemPhase, PhaseTone> = {
 };
 
 /**
- * Every lifecycle event renders as ONE compact right-aligned caption line —
- * a small right-side note under the conversation, never a full-width card.
- * Timeline rows are milestones only (the server no longer appends nudge rows),
- * so each line carries real information worth reading.
+ * Every lifecycle event renders as ONE compact caption line — never a
+ * full-width card. Alignment follows causality: events that respond to the
+ * user's own action (set/edited/cleared) align right, tucked under their
+ * kickoff bubble; system events (complete/blocked/paused/…) align left with
+ * the assistant lane.
  */
+
+/** Phases answering the user's own command — align right under their bubble. */
+const USER_INITIATED: ReadonlySet<GoalItemPhase> = new Set(["set", "edited", "cleared"]);
+
 export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>) {
   const { t } = useTranslation(goalText);
   const data = item.data;
@@ -64,7 +69,6 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
         row: {
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "flex-end",
           gap: 5,
           paddingHorizontal: 6,
           paddingVertical: 1,
@@ -91,15 +95,17 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
     parts.push(data.reason.length > 80 ? `${data.reason.slice(0, 80)}…` : data.reason);
   }
 
+  const right = USER_INITIATED.has(data.phase);
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { justifyContent: right ? "flex-end" : "flex-start" }]}>
+      {right ? null : <Icon name={PHASE_ICON[data.phase]} size={11} color={tone} />}
+      <Text style={[styles.text, { color: tone }]}>{t(`phase.${data.phase}.label`)}</Text>
       {parts.length > 0 ? (
         <Text style={styles.objective} numberOfLines={1}>
           {parts.join(" · ")}
         </Text>
       ) : null}
-      <Text style={[styles.text, { color: tone }]}>{t(`phase.${data.phase}.label`)}</Text>
-      <Icon name={PHASE_ICON[data.phase]} size={11} color={tone} />
+      {right ? <Icon name={PHASE_ICON[data.phase]} size={11} color={tone} /> : null}
     </View>
   );
 }

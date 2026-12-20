@@ -1,4 +1,4 @@
-import { useTranslation } from "@getpaseo/plugin/client";
+import { useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -6,7 +6,7 @@ import type { Goal } from "../shared/goal";
 import { goalText } from "./i18n";
 import { formatNudgeCounter } from "./nudge-counter";
 import { STATUS_ICON } from "./goal-footer";
-import { settingsSnapshot } from "./settings-cache";
+import { goalSettings } from "../shared/settings";
 
 type Theme = {
   colors: {
@@ -73,7 +73,8 @@ export function GoalStatusRow({
   const [limitDraft, setLimitDraft] = useState(goal.maxNudges === 0 ? "" : String(goal.maxNudges));
   const fs = theme.fontSize?.content ?? 12;
   const statusColor = statusColorOf(goal, theme);
-  const display = settingsSnapshot();
+  const settingsState = useSettings(goalSettings);
+  const display = settingsState.status === "ready" ? settingsState.values : null;
   const showStatusText = display?.showStatusText ?? true;
   const counterStyle = display?.counterStyle ?? "fraction";
   const buttonLabels = display?.buttonLabels ?? false;

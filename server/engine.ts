@@ -8,7 +8,6 @@ import {
   GOAL_ITEM_VERSION,
   MAX_CONSECUTIVE_FAILURES,
   type Goal,
-  type GoalItemData,
   type ScheduleSpec,
 } from "../shared/goal";
 import { latestOutputText } from "./inspect";
@@ -42,20 +41,6 @@ export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>):
 
 
 type Paseo = PluginHandlerContext["paseo"];
-
-export async function appendGoalItem(paseo: Paseo, agentId: string, data: GoalItemData): Promise<void> {
-  try {
-    await paseo.agents.ref(agentId).timeline.append({
-      type: "plugin",
-      id: randomUUID(),
-      kind: GOAL_ITEM_KIND,
-      version: GOAL_ITEM_VERSION,
-      data: JSON.parse(JSON.stringify(data)),
-    });
-  } catch (error) {
-    console.error(`${LOG_PREFIX} timeline append failed: ${String(error)}`);
-  }
-}
 
 async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?: SendMessageOptions): Promise<boolean> {
   try {
@@ -119,10 +104,6 @@ export interface SetGoalInput {
 export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal | null> {
   const objective = input.objective.trim().slice(0, OBJECTIVE_LIMIT);
   if (objective.length === 0) {
-    await appendGoalItem(paseo, input.agentId, {
-      phase: "notice",
-      reason: "用法：/goal <目标描述> · usage: /goal <objective>",
-    });
     return null;
   }
   const now = new Date().toISOString();
@@ -140,22 +121,11 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     ...(input.sourceText ? { kickoffText: input.sourceText } : {}),
   };
   await putGoal(goal);
-  await appendGoalItem(paseo, goal.agentId, {
-    phase: "set",
-    objective,
-    status: "active",
-    nudges: 0,
-    maxNudges: goal.maxNudges,
-  });
   const sent = input.skipKickoff
     ? true
     : await sendKickoff(paseo, goal.agentId, goal, input.sourceText);
   if (!sent) {
-    await appendGoalItem(paseo, goal.agentId, {
-      phase: "notice",
-      reason:
-        "目标已保存，但启动消息发送失败；可执行 /goal resume 重试。 · Goal saved, but the kickoff message failed; run /goal resume to retry.",
-    });
+    console.error(`${LOG_PREFIX} kickoff send failed agent=${goal.agentId}; goal saved, user can /goal resume`);
   }
   console.log(`${LOG_PREFIX} goal set agent=${goal.agentId} maxNudges=${goal.maxNudges}`);
   return goal;
@@ -164,37 +134,16 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
 export async function showStatus(paseo: Paseo, agentId: string): Promise<Goal | null> {
   const goal = await getGoal(agentId);
   if (!goal) {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "当前 agent 没有目标。 · No goal for this agent.",
-    });
     return null;
   }
-  await appendGoalItem(paseo, agentId, {
-    phase: "status",
-    objective: goal.objective,
-    status: goal.status,
-    nudges: goal.nudges,
-    maxNudges: goal.maxNudges,
-    reason: goal.blockedReason ?? goal.pausedReason,
-  });
   return goal;
 }
 
 export async function clearGoal(paseo: Paseo, agentId: string): Promise<Goal | null> {
   const previous = await removeGoal(agentId);
   if (!previous) {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "没有可清除的目标。 · No goal to clear.",
-    });
     return null;
   }
-  await appendGoalItem(paseo, agentId, {
-    phase: "cleared",
-    objective: previous.objective,
-    status: previous.status,
-  });
   console.log(`${LOG_PREFIX} goal cleared agent=${agentId}`);
   return previous;
 }
@@ -202,17 +151,9 @@ export async function clearGoal(paseo: Paseo, agentId: string): Promise<Goal | n
 export async function pauseGoal(paseo: Paseo, agentId: string): Promise<Goal | null> {
   const goal = await getGoal(agentId);
   if (!goal) {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "当前 agent 没有目标。 · No goal for this agent.",
-    });
     return null;
   }
   if (goal.status !== "active") {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: `目标当前状态为 ${goal.status}，无需暂停。 · Goal is already ${goal.status}.`,
-    });
     return goal;
   }
   const updated: Goal = {
@@ -222,11 +163,6 @@ export async function pauseGoal(paseo: Paseo, agentId: string): Promise<Goal | n
     updatedAt: new Date().toISOString(),
   };
   await putGoal(updated);
-  await appendGoalItem(paseo, agentId, {
-    phase: "paused",
-    objective: goal.objective,
-    reason: "手动暂停 · paused manually",
-  });
   console.log(`${LOG_PREFIX} goal paused agent=${agentId}`);
   return updated;
 }
@@ -234,17 +170,9 @@ export async function pauseGoal(paseo: Paseo, agentId: string): Promise<Goal | n
 export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | null> {
   const goal = await getGoal(agentId);
   if (!goal) {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "当前 agent 没有目标。 · No goal for this agent.",
-    });
     return null;
   }
   if (goal.status === "active") {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "目标已在进行中。 · Goal is already active.",
-    });
     return goal;
   }
   // Resume grants a fresh continuation budget: a goal blocked at its cap is
@@ -266,18 +194,8 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
   if (!sent) {
     const reverted: Goal = { ...goal, updatedAt: new Date().toISOString() };
     await putGoal(reverted);
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "恢复失败：消息发送未送达，目标保持原状态 · resume failed: send did not go through, goal unchanged",
-    });
     return reverted;
   }
-  await appendGoalItem(paseo, agentId, {
-    phase: "resumed",
-    objective: updated.objective,
-    nudges: updated.nudges,
-    maxNudges: updated.maxNudges,
-  });
   console.log(`${LOG_PREFIX} goal resumed agent=${agentId}`);
   return updated;
 }
@@ -309,18 +227,10 @@ export async function updateGoal(
 ): Promise<Goal | null> {
   const objective = rawObjective.trim().slice(0, OBJECTIVE_LIMIT);
   if (objective.length === 0) {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "目标不能为空。 · Objective must not be empty.",
-    });
     return null;
   }
   const goal = await getGoal(agentId);
   if (!goal) {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: "当前 agent 没有目标。 · No goal for this agent.",
-    });
     return null;
   }
   const maxNudges =
@@ -343,12 +253,6 @@ export async function updateGoal(
         : `上限改为 ${maxNudges} · limit set to ${maxNudges}`,
     );
   }
-  await appendGoalItem(paseo, agentId, {
-    phase: "edited",
-    objective,
-    maxNudges,
-    reason: changes.join("；"),
-  });
   console.log(`${LOG_PREFIX} goal edited agent=${agentId}`);
   return updated;
 }
@@ -370,7 +274,6 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
   const objective = input.objective.trim().slice(0, OBJECTIVE_LIMIT);
   const spec = input.spec;
   const fail = async (error: string): Promise<ScheduleGoalResult> => {
-    await appendGoalItem(paseo, input.agentId, { phase: "notice", reason: error });
     return { ok: false, id: null, name: null, error };
   };
 
@@ -414,11 +317,6 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
     // Non-JSON output: the schedule was still created; report without ids.
   }
 
-  await appendGoalItem(paseo, input.agentId, {
-    phase: "scheduled",
-    objective,
-    reason: [name, id].filter(Boolean).join(" · ") || "schedule created · 定时任务已创建",
-  });
   console.log(`${LOG_PREFIX} schedule created agent=${input.agentId} id=${id ?? "?"}`);
   return { ok: true, id, name, error: null };
 }
@@ -497,11 +395,6 @@ export async function handleTurnEnded(
       updatedAt: now,
     };
     await putGoal(updated);
-    await appendGoalItem(paseo, agentId, {
-      phase: "paused",
-      objective: goal.objective,
-      reason: "轮次被中断，已自动暂停 · turn canceled, paused",
-    });
     console.log(`${LOG_PREFIX} goal paused after cancel agent=${agentId}`);
     return;
   }
@@ -517,20 +410,10 @@ export async function handleTurnEnded(
         updatedAt: now,
       };
       await putGoal(updated);
-      await appendGoalItem(paseo, agentId, {
-        phase: "paused",
-        objective: goal.objective,
-        reason: `连续 ${failures} 轮失败，已自动暂停：${outcome.error.message} · paused after ${failures} consecutive failures`,
-      });
       console.log(`${LOG_PREFIX} goal paused after ${failures} failures agent=${agentId}`);
     } else {
       const updated: Goal = { ...goal, consecutiveFailures: failures, updatedAt: now };
       await putGoal(updated);
-      await appendGoalItem(paseo, agentId, {
-        phase: "failed",
-        objective: goal.objective,
-        reason: `轮次失败 (${failures}/${MAX_CONSECUTIVE_FAILURES})：${outcome.error.message} · turn failed`,
-      });
     }
     return;
   }
@@ -550,12 +433,6 @@ export async function handleTurnEnded(
   if (marker?.kind === "complete") {
     const completed: Goal = { ...reset, status: "completed", completedAt: now };
     await putGoal(completed);
-    await appendGoalItem(paseo, agentId, {
-      phase: "complete",
-      objective: goal.objective,
-      nudges: completed.nudges,
-      maxNudges: completed.maxNudges,
-    });
     console.log(`${LOG_PREFIX} goal completed agent=${agentId}`);
     return;
   }
@@ -563,12 +440,6 @@ export async function handleTurnEnded(
   if (marker?.kind === "blocked") {
     const blocked: Goal = { ...reset, status: "blocked", blockedReason: marker.reason };
     await putGoal(blocked);
-    await appendGoalItem(paseo, agentId, {
-      phase: "blocked",
-      objective: goal.objective,
-      status: "blocked",
-      reason: marker.reason,
-    });
     console.log(`${LOG_PREFIX} goal blocked agent=${agentId} reason="${marker.reason}"`);
     return;
   }
@@ -580,14 +451,6 @@ export async function handleTurnEnded(
       blockedReason: "auto-continue limit reached",
     };
     await putGoal(exhausted);
-    await appendGoalItem(paseo, agentId, {
-      phase: "limit",
-      objective: goal.objective,
-      status: "blocked",
-      nudges: reset.nudges,
-      maxNudges: reset.maxNudges,
-      reason: `已达到自动续跑上限 ${reset.maxNudges} 次 · auto-continue limit reached`,
-    });
     console.log(`${LOG_PREFIX} goal hit nudge limit agent=${agentId}`);
     return;
   }
@@ -599,11 +462,6 @@ export async function handleTurnEnded(
   if (!sent) {
     const paused: Goal = { ...reset, status: "paused", pausedReason: "auto-continue send failed" };
     await putGoal(paused);
-    await appendGoalItem(paseo, agentId, {
-      phase: "paused",
-      objective: goal.objective,
-      reason: "自动续跑发送失败，已暂停 · auto-continue send failed; paused",
-    });
     return;
   }
   const nudged: Goal = { ...reset, nudges: nextNudge };

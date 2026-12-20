@@ -222,7 +222,7 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
 
   if (pinned) {
     return (
-      <View style={[{ width: "100%", marginTop: 2 }, cardStyle]} ref={cardRef}>
+      <View style={[{ width: "100%", marginBottom: -2 }, cardStyle]} ref={cardRef}>
         {row}
       </View>
     );
