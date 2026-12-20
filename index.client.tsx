@@ -22,6 +22,7 @@ import { GoalFooter } from "./client/goal-footer";
 import { GoalPillItem } from "./client/goal-pill";
 import { GoalSettingsScreen } from "./client/goal-settings-screen";
 import { KickoffMessage } from "./client/kickoff-message";
+import { NudgeMessage } from "./client/nudge-message";
 import { goalText } from "./client/i18n";
 import { z } from "zod";
 import { goalAttachmentSource } from "./shared/attachment";
@@ -143,19 +144,32 @@ export default function contribute(client: PluginClientContext) {
     query: { itemType: "user_message" },
     transform({ item }) {
       const messageId = item.messageId ?? "";
-      if (!messageId.startsWith("goal-kickoff:")) {
-        return undefined;
+      if (messageId.startsWith("goal-kickoff:")) {
+        return {
+          items: [
+            {
+              type: "plugin",
+              kind: "goal-kickoff",
+              version: 1,
+              data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length) },
+            },
+          ],
+        };
       }
-      return {
-        items: [
-          {
-            type: "plugin",
-            kind: "goal-kickoff",
-            version: 1,
-            data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length) },
-          },
-        ],
-      };
+      const nudgeMatch = /^goal-nudge:([^:]+):(\d+)$/.exec(messageId);
+      if (nudgeMatch) {
+        return {
+          items: [
+            {
+              type: "plugin",
+              kind: "goal-nudge",
+              version: 1,
+              data: { agentId: nudgeMatch[1], nudge: Number(nudgeMatch[2]) },
+            },
+          ],
+        };
+      }
+      return undefined;
     },
   });
 
@@ -164,6 +178,13 @@ export default function contribute(client: PluginClientContext) {
     version: 1,
     schema: z.object({ text: z.string(), agentId: z.string() }),
     Component: KickoffMessage,
+  });
+
+  client.addTimelineRenderer({
+    kind: "goal-nudge",
+    version: 1,
+    schema: z.object({ agentId: z.string(), nudge: z.number().int() }),
+    Component: NudgeMessage,
   });
 
   client.addCommandCenterItem({

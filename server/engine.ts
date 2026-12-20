@@ -247,7 +247,9 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     nudges: updated.nudges,
     maxNudges: updated.maxNudges,
   });
-  await sendToAgent(paseo, agentId, buildContinueMessage(updated, updated.nudges));
+  await sendToAgent(paseo, agentId, buildContinueMessage(updated, updated.nudges), {
+    messageId: `goal-nudge:${agentId}:${updated.nudges}`,
+  });
   console.log(`${LOG_PREFIX} goal resumed agent=${agentId}`);
   return updated;
 }
@@ -516,7 +518,9 @@ export async function handleTurnEnded(
     nudges: nudged.nudges,
     maxNudges: nudged.maxNudges,
   });
-  const sent = await sendToAgent(paseo, agentId, buildContinueMessage(nudged, nudged.nudges));
+  const sent = await sendToAgent(paseo, agentId, buildContinueMessage(nudged, nudged.nudges), {
+    messageId: `goal-nudge:${agentId}:${nudged.nudges}`,
+  });
   if (!sent) {
     const paused: Goal = { ...nudged, status: "paused", pausedReason: "auto-continue send failed" };
     await putGoal(paused);
