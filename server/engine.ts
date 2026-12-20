@@ -382,11 +382,12 @@ export function scanGoalMarkers(output: string): GoalMarker {
     if (markerInsideCodeSpan(line)) {
       continue;
     }
-    // Capture the reason from the RAW line first: normalization strips every
+    // Capture the reason from the RAW line: normalization strips every
     // underscore and backtick, which corrupts exactly what technical reasons
-    // carry (API_KEY, config_prod.yaml, file paths). Normalized matching is
-    // only the fallback for emphasis leaking into the marker syntax itself.
-    const rawBlocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(line);
+    // carry (API_KEY, config_prod.yaml, file paths). The match is not
+    // end-anchored — trailing emphasis (**<goal-blocked>…</goal-blocked>**)
+    // must not push the capture onto the mutilating normalized fallback.
+    const rawBlocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>/i.exec(line);
     const normalized = normalizeMarkerLine(line);
     const blocked = rawBlocked ?? /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(normalized);
     if (blocked) {
@@ -412,7 +413,16 @@ async function fetchTurnOutput(paseo: Paseo, agentId: string, turnId: string | n
       limit: 2,
       wholeTurns: true,
     });
-    const entries = turnId ? page.entries.filter((entry) => entry.turnId === turnId) : page.entries;
+    let entries = turnId ? page.entries.filter((entry) => entry.turnId === turnId) : page.entries;
+    if (!turnId) {
+      // Mixed turns with no turn identity: a newer turn's steering user
+      // message would wipe the ended turn's output in latestOutputText. The
+      // ended turn is the OLDER one — restrict to the first distinct turnId.
+      const firstTurn = entries.find((entry) => entry.turnId)?.turnId;
+      if (firstTurn) {
+        entries = entries.filter((entry) => !entry.turnId || entry.turnId === firstTurn);
+      }
+    }
     return latestOutputText(entries);
   } catch (error) {
     console.error(`${LOG_PREFIX} timeline refetch failed agent=${agentId}: ${String(error)}`);
@@ -466,6 +476,14 @@ export async function handleTurnEnded(
     // never got to run.
     const retried: Goal = { ...goal, consecutiveFailures: failures, updatedAt: now };
     const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, goal.nudges, buildContinueMessage(retried, goal.nudges)));
+    // Same lost-update guard as the success path: the send is slow, and a
+    // user clear/pause/edit landing inside it must not be clobbered.
+    const afterRetrySend = await getGoal(agentId);
+    const unchanged = afterRetrySend && afterRetrySend.status === "active" && afterRetrySend.objective === goal.objective && afterRetrySend.updatedAt === goal.updatedAt;
+    if (!unchanged) {
+      console.log(`${LOG_PREFIX} retry write dropped: goal changed concurrently agent=${agentId}`);
+      return;
+    }
     if (!sent) {
       const paused: Goal = { ...retried, status: "paused", pausedReason: "auto-continue send failed" };
       await putGoal(paused);
@@ -517,18 +535,18 @@ export async function handleTurnEnded(
   // continuation budget (a capped goal would lose nudges to network flakes).
   const nextNudge = reset.nudges + 1;
   const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, nextNudge, buildContinueMessage(reset, nextNudge)));
-  if (!sent) {
-    const paused: Goal = { ...reset, status: "paused", pausedReason: "auto-continue send failed" };
-    await putGoal(paused);
-    return;
-  }
   // The send itself is a slow network call: a user clear/pause/edit landing
-  // during it must not be clobbered by this write — the goal would resurrect
-  // and keep nudging after the user explicitly killed it. Same guard as the
-  // pre-fetch one, second checkpoint.
+  // during it must not be clobbered by either write below — the goal would
+  // resurrect and keep nudging after the user explicitly killed it. Same
+  // guard as the pre-fetch one, second checkpoint.
   const afterSend = await getGoal(agentId);
   if (!afterSend || afterSend.status !== "active" || afterSend.objective !== goal.objective || afterSend.updatedAt !== goal.updatedAt) {
     console.log(`${LOG_PREFIX} post-send write dropped: goal changed concurrently agent=${agentId}`);
+    return;
+  }
+  if (!sent) {
+    const paused: Goal = { ...reset, status: "paused", pausedReason: "auto-continue send failed" };
+    await putGoal(paused);
     return;
   }
   const nudged: Goal = { ...reset, nudges: nextNudge };
