@@ -39,7 +39,7 @@ export const goalText = defineTranslations({
       attachment: {
         title: "Goal",
         pickerTitle: "Attach or create a goal",
-        searchPlaceholder: "Search goals, or type a new one",
+        searchPlaceholder: "Search goals",
         createTitle: "Create goal: {query}",
       },
       buttons: {
@@ -147,7 +147,7 @@ export const goalText = defineTranslations({
       attachment: {
         title: "目标",
         pickerTitle: "附加或创建目标",
-        searchPlaceholder: "搜索目标，或直接输入新目标",
+        searchPlaceholder: "搜索目标",
         createTitle: "创建目标：{query}",
       },
       buttons: {

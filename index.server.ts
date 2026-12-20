@@ -78,23 +78,24 @@ export default function contribute(server: PluginServerContext) {
     // A non-empty query doubles as goal creation: the first item instructs the
     // receiving agent to call its add_goal tool. Picker UI strings are
     // bilingual — the server cannot know the client locale.
-    const createItem = needle
-      ? [
-          {
-            id: "goal-create",
-            identifier: "new",
-            title: `创建目标：${query.trim()} · Create goal: ${query.trim()}`,
-            subtitle: "add_goal",
-            url: "paseo://goal/new",
-            text: [
-              `[goal-command] The user wants you to pursue this objective persistently: "${query.trim()}".`,
-              `Call your add_goal tool with this exact objective now, then start working toward it.`,
-              `用户希望你持续完成这个目标："${query.trim()}"。请立即用 add_goal 工具按原文设定目标，然后开始推进。`,
-            ].join("\n"),
-            resourceType: "goal",
-          },
-        ]
-      : [];
+    // Always-on first row: "add a new goal". The objective is NOT captured
+    // here — the user types it in the composer input; this attachment only
+    // instructs the agent to read it from the message and call add_goal.
+    const createItem = [
+      {
+        id: "goal-create",
+        identifier: "new",
+        title: "添加新目标 · Add new goal",
+        subtitle: "add_goal",
+        url: "paseo://goal/new",
+        text: [
+          "[goal-command] This message carries a NEW GOAL the user just typed in their own text.",
+          "Call your add_goal tool now with the objective exactly as the user wrote it in this message, then start working toward it.",
+          "本条消息附带用户刚输入的新目标。请立即用 add_goal 工具，按用户消息原文设定目标，然后开始推进。",
+        ].join("\n"),
+        resourceType: "goal",
+      },
+    ];
     return {
       items: [
         ...createItem,
