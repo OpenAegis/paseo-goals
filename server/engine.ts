@@ -269,17 +269,6 @@ export async function updateGoal(
   }
   const updated: Goal = { ...goal, objective, maxNudges, updatedAt: new Date().toISOString() };
   await putGoal(updated);
-  const changes: string[] = [];
-  if (objective !== goal.objective) {
-    changes.push("目标已更新 · objective updated");
-  }
-  if (maxNudges !== goal.maxNudges) {
-    changes.push(
-      maxNudges === 0
-        ? `上限改为无限 · limit set to unlimited`
-        : `上限改为 ${maxNudges} · limit set to ${maxNudges}`,
-    );
-  }
   console.log(`${LOG_PREFIX} goal edited agent=${agentId}`);
   return updated;
 }
