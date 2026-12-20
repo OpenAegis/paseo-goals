@@ -11,7 +11,7 @@ import {
   type ScheduleSpec,
 } from "../shared/goal";
 import { latestOutputText } from "./inspect";
-import { buildContinueMessage, buildKickoffMessage, buildScheduledPrompt } from "./messages";
+import { buildContinueMessage, buildScheduledPrompt } from "./messages";
 import { getGoal, listGoals, putGoal, removeGoal } from "./state";
 
 const LOG_PREFIX = "[goal-command]";
@@ -48,6 +48,8 @@ export interface SetGoalInput {
   agentTitle?: string;
   objective: string;
   maxNudges?: number;
+  /** Verbatim `/goal ...` text sent to the agent so the bubble shows what the user typed. */
+  sourceText: string;
 }
 
 export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal | null> {
@@ -78,7 +80,9 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     objective,
     maxNudges: goal.maxNudges,
   });
-  const sent = await sendToAgent(paseo, goal.agentId, buildKickoffMessage(goal));
+  // Echo the user's original `/goal ...` text; the marker protocol is taught
+  // by the first auto-continue message instead of a generated kickoff.
+  const sent = await sendToAgent(paseo, goal.agentId, input.sourceText);
   if (!sent) {
     await appendGoalItem(paseo, goal.agentId, {
       phase: "notice",

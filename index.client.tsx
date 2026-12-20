@@ -29,10 +29,8 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
   try {
     command = parseGoalCommand(context.args ?? "");
   } catch (error) {
-    // Surface parse errors as a timeline notice through the status RPC path is
-    // overkill; log and let the user see the command did nothing.
-    console.error(`[goal-command] parse failed: ${String(error)}`);
-    return;
+    // Paseo shows a toast for errors thrown from onSubmit.
+    throw error;
   }
   try {
     switch (command.action) {
@@ -42,6 +40,7 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
           agentTitle,
           objective: command.objective,
           maxNudges: command.maxNudges,
+          sourceText: `/goal ${context.args.trim()}`,
         });
         return;
       case "schedule":

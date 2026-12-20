@@ -4,7 +4,7 @@ Real goal mode for Paseo: an agent keeps working on one objective across turns u
 
 ## Features
 
-- **Persistent goals per agent.** `/goal <objective>` stores a goal for the current agent and sends a kickoff message. After every turn the plugin inspects the agent's last output and either nudges it to continue, marks the goal completed, blocked, or paused.
+- **Persistent goals per agent.** `/goal <objective>` stores a goal for the current agent and echoes your original `/goal ...` text to it as the message — the chat bubble shows exactly what you typed. The marker protocol is taught by the auto-continue messages. After every turn the plugin inspects the agent's last output and either nudges it to continue, marks the goal completed, blocked, or paused.
 - **Lifecycle subcommands.** `/goal status`, `/goal pause`, `/goal resume`, `/goal clear` (aliases: `stop`, `off`, `cancel`). `/goal` with no arguments shows status.
 - **Nudge limit.** Goals auto-continue up to `--max=N` times (default 20, range 1–100). Reaching the limit marks the goal blocked. Three consecutive failed turns pause the goal automatically; a canceled turn pauses it too.
 - **Goals screen.** A sidebar "Goals" entry (Target icon) and a Command Center item open a screen listing every goal with status badges, nudge counters, Pause/Resume/Clear buttons, and an "Open agent" jump.
@@ -13,7 +13,7 @@ Real goal mode for Paseo: an agent keeps working on one objective across turns u
 
 ## Marker protocol
 
-The kickoff and continue messages instruct the agent to end its final message with exactly one of:
+The continue messages instruct the agent to end its final message with exactly one of:
 
 - `<goal-complete/>` — objective fully achieved → goal status `completed`
 - `<goal-blocked>reason</goal-blocked>` — genuinely stuck → goal status `blocked` with the reason

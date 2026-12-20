@@ -63,6 +63,8 @@ export const goalSetRpc = defineRpc({
     agentTitle: z.string().optional(),
     objective: z.string(),
     maxNudges: z.number().int().min(1).max(100).optional(),
+    /** Verbatim `/goal ...` text echoed to the agent so the chat bubble shows what the user typed. */
+    sourceText: z.string().min(1),
   }),
   output: goalResultSchema,
 });
