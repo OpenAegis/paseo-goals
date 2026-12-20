@@ -13,7 +13,6 @@ import {
   goalResumeRpc,
   goalScheduleRpc,
   goalSetRpc,
-  goalStatusRpc,
 } from "./shared/goal";
 import { parseGoalCommand } from "./shared/parse";
 import { GoalItem } from "./client/goal-item";
@@ -73,7 +72,9 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
         });
         return;
       case "status":
-        await context.rpc(goalStatusRpc, { agentId });
+        // Bare /goal has no visible output otherwise — timeline rows are gone
+        // by design, so "show status" means surfacing the Goals screen.
+        context.openScreen({ screenId: SCREEN_ID });
         return;
       case "pause":
         await context.rpc(goalPauseRpc, { agentId });
