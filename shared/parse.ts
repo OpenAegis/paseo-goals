@@ -1,0 +1,112 @@
+import type { ScheduleSpec } from "./goal";
+
+export type GoalCommand =
+  | { action: "set"; objective: string; maxNudges?: number }
+  | { action: "schedule"; spec: ScheduleSpec; objective: string }
+  | { action: "status" | "pause" | "resume" | "clear" };
+
+const SUBCOMMANDS: Record<string, "status" | "pause" | "resume" | "clear"> = {
+  status: "status",
+  pause: "pause",
+  resume: "resume",
+  clear: "clear",
+  stop: "clear",
+  off: "clear",
+  cancel: "clear",
+};
+
+const VALUE_FLAGS: Record<string, true> = {
+  every: true,
+  cron: true,
+  timezone: true,
+  name: true,
+  provider: true,
+  mode: true,
+  cwd: true,
+  "max-runs": true,
+  "expires-in": true,
+  max: true,
+};
+
+function camelFlag(flag: string): string {
+  return flag.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/**
+ * Parses the `/goal` argument string.
+ *
+ *   /goal <objective>                      → set a persistent goal
+ *   /goal --max=20 <objective>             → set with a custom nudge limit
+ *   /goal status|pause|resume|clear        → lifecycle subcommands
+ *   /goal --every 30m [flags] <objective>  → recurring scheduled goal
+ *   /goal --cron "0 9 * * *" <objective>   → cron scheduled goal
+ */
+export function parseGoalCommand(raw: string): GoalCommand {
+  const tokens = raw.trim().split(/\s+/).filter(Boolean);
+  const spec: Record<string, unknown> = {};
+  const words: string[] = [];
+  let maxNudges: number | undefined;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    const eq = token.startsWith("--") ? token.indexOf("=") : -1;
+    const flag = eq > 0 ? token.slice(2, eq) : token.startsWith("--") ? token.slice(2) : "";
+    if (flag && VALUE_FLAGS[flag]) {
+      const value = eq > 0 ? token.slice(eq + 1) : tokens[++i] ?? "";
+      if (value === "") {
+        throw new Error(`Missing value for --${flag}`);
+      }
+      if (flag === "max") {
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 1 || n > 100) {
+          throw new Error("--max must be an integer between 1 and 100");
+        }
+        maxNudges = n;
+      } else if (flag === "max-runs") {
+        const n = Number(value);
+        if (!Number.isInteger(n) || n <= 0) {
+          throw new Error("--max-runs must be a positive integer");
+        }
+        spec[camelFlag(flag)] = n;
+      } else {
+        spec[camelFlag(flag)] = value;
+      }
+      continue;
+    }
+    if (token.startsWith("--")) {
+      throw new Error(`Unknown flag: ${token}`);
+    }
+    words.push(token);
+  }
+
+  const text = words.join(" ").trim();
+  const lower = text.toLowerCase();
+
+  // Bare subcommand or empty input (flags turn the text into an objective).
+  const subcommand = SUBCOMMANDS[lower];
+  if (subcommand && Object.keys(spec).length === 0 && maxNudges === undefined) {
+    return { action: subcommand };
+  }
+  if (text === "") {
+    if (spec.every || spec.cron) throw new Error("Missing objective for scheduled goal");
+    if (Object.keys(spec).length > 0 || maxNudges !== undefined) {
+      throw new Error("Usage: /goal <objective> · /goal status|pause|resume|clear · /goal --every 30m <objective>");
+    }
+    return { action: "status" };
+  }
+
+  if (spec.every || spec.cron) {
+    if (spec.every && spec.cron) {
+      throw new Error("Use either --every or --cron, not both.");
+    }
+    return { action: "schedule", spec: spec as ScheduleSpec, objective: text };
+  }
+
+  // `set <objective>` prefix is accepted for parity with goal-mode.
+  const setMatch = /^set\s+([\s\S]+)$/i.exec(text);
+  const objective = setMatch ? setMatch[1].trim() : text;
+  if (!objective) {
+    throw new Error("Usage: /goal <objective> · /goal status|pause|resume|clear · /goal --every 30m <objective>");
+  }
+  return { action: "set", objective, maxNudges };
+}

@@ -1,69 +1,118 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { goalSchedule, goalSend } from "./shared/goal";
-import type { ScheduleSpec } from "./shared/goal";
+import type {
+  PluginAgentCommandContext,
+  PluginClientContext,
+  PluginSidebarItemProps,
+} from "@getpaseo/plugin/client";
+import { SidebarRow } from "@getpaseo/plugin/client/ui";
+import { GOAL_ITEM_KIND, GOAL_ITEM_VERSION, goalItemDataSchema } from "./shared/goal";
+import {
+  goalClearRpc,
+  goalListRpc,
+  goalPauseRpc,
+  goalResumeRpc,
+  goalScheduleRpc,
+  goalSetRpc,
+  goalStatusRpc,
+} from "./shared/goal";
+import { parseGoalCommand } from "./shared/parse";
+import { GoalItem } from "./client/goal-item";
+import { GoalScreen } from "./client/goal-screen";
 
-// Flags that take a value; everything else is part of the objective prompt.
-const VALUE_FLAGS = new Set([
-  "every", "cron", "timezone", "name", "provider", "mode", "cwd",
-  "max-runs", "expires-in",
-]);
-const BOOL_FLAGS = new Set(["run-now", "no-archive-on-finish"]);
+const SCREEN_ID = "goal-command";
 
-interface ParsedArgs {
-  spec: ScheduleSpec
-  prompt: string
+async function submitGoalCommand(context: PluginAgentCommandContext & { args: string }) {
+  const agentId = context.agent.id;
+  const agentTitle = context.agent.title ?? undefined;
+  let command;
+  try {
+    command = parseGoalCommand(context.args ?? "");
+  } catch (error) {
+    // Surface parse errors as a timeline notice through the status RPC path is
+    // overkill; log and let the user see the command did nothing.
+    console.error(`[goal-command] parse failed: ${String(error)}`);
+    return;
+  }
+  try {
+    switch (command.action) {
+      case "set":
+        await context.rpc(goalSetRpc, {
+          agentId,
+          agentTitle,
+          objective: command.objective,
+          maxNudges: command.maxNudges,
+        });
+        return;
+      case "schedule":
+        await context.rpc(goalScheduleRpc, {
+          agentId,
+          agentTitle,
+          spec: { provider: context.agent.provider, ...command.spec },
+          objective: command.objective,
+        });
+        return;
+      case "status":
+        await context.rpc(goalStatusRpc, { agentId });
+        return;
+      case "pause":
+        await context.rpc(goalPauseRpc, { agentId });
+        return;
+      case "resume":
+        await context.rpc(goalResumeRpc, { agentId });
+        return;
+      case "clear":
+        await context.rpc(goalClearRpc, { agentId });
+        return;
+    }
+  } catch (error) {
+    console.error(`[goal-command] slash command failed: ${String(error)}`);
+  }
 }
 
-function parseArgs(args: string): ParsedArgs {
-  const tokens = args.trim().split(/\s+/).filter(Boolean);
-  const spec: Record<string, unknown> = {};
-  const promptParts: string[] = [];
-  let i = 0;
-  while (i < tokens.length) {
-    const tok = tokens[i]!;
-    if (tok.startsWith("--")) {
-      const flag = tok.slice(2);
-      if (VALUE_FLAGS.has(flag)) {
-        const value = tokens[++i];
-        if (value === undefined) throw new Error(`Missing value for --${flag}`);
-        spec[flag === "max-runs" ? "maxRuns" : flag.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
-          flag === "max-runs" ? Number(value) : value;
-        i++;
-        continue;
-      }
-      if (BOOL_FLAGS.has(flag)) {
-        spec[flag === "no-archive-on-finish" ? "archiveOnFinish" : flag.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
-          flag === "no-archive-on-finish" ? false : true;
-        i++;
-        continue;
-      }
-      throw new Error(`Unknown flag: --${flag}`);
-    }
-    promptParts.push(tok);
-    i++;
-  }
-  const prompt = promptParts.join(" ");
-  if (!prompt) throw new Error("Usage: /goal [--every 30m|--cron <expr>] [--name n] [--provider p] [--cwd d] [--max-runs n] <objective>");
-  if (spec.every && spec.cron) throw new Error("Use either --every or --cron, not both.");
-  return { spec: spec as ScheduleSpec, prompt };
+function GoalsSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
+  return (
+    <SidebarRow
+      icon="Target"
+      label="Goals"
+      active={currentScreen?.screenId === SCREEN_ID}
+      onPress={() => openScreen({ screenId: SCREEN_ID })}
+    />
+  );
 }
 
 export default function contribute(client: PluginClientContext) {
+  client.addScreen({ id: SCREEN_ID, title: "Goals", Component: GoalScreen });
+
+  client.addTimelineRenderer({
+    kind: GOAL_ITEM_KIND,
+    version: GOAL_ITEM_VERSION,
+    schema: goalItemDataSchema,
+    Component: GoalItem,
+  });
+
   client.addSlashCommand({
     name: "goal",
-    description: "Send an objective to this agent, or schedule recurring agent runs with --every/--cron",
-    argumentHint: "[--every 30m|--cron <expr>] [--name n] [--provider p] [--cwd d] [--max-runs n] <objective>",
+    description: "Set a persistent goal for this agent, or schedule a recurring one",
+    argumentHint:
+      "<objective> | status | pause | resume | clear | --max=N <objective> | --every 30m [--cron expr] [--name n] [--provider p] [--cwd d] [--max-runs n] [--expires-in d] <objective>",
     context: "agent",
-    async onSubmit({ args, agent, rpc }) {
-      const { spec, prompt } = parseArgs(args);
-      if (spec.every || spec.cron) {
-        // `paseo schedule create` requires a provider; default to the current
-        // agent's so /goal --every inherits whatever is running this session.
-        await rpc(goalSchedule, { spec: { provider: agent.provider, ...spec }, prompt });
-        return;
-      }
-      await rpc(goalSend, { agentId: agent.id, text: prompt });
+    onSubmit: submitGoalCommand,
+  });
+
+  client.addSidebarHeaderItem({ id: SCREEN_ID, title: "Goals", Component: GoalsSidebarItem });
+
+  client.addCommandCenterItem({
+    id: SCREEN_ID,
+    title: "Goals",
+    icon: "Target",
+    keywords: ["goal", "goals", "objective", "target", "schedule"],
+    context: "global",
+    onSelect: (context) => {
+      context.openScreen({ screenId: SCREEN_ID });
     },
   });
+
+  // Referenced so the bundler keeps the contract in the client graph.
+  void goalListRpc;
+
   return () => {};
 }

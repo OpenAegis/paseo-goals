@@ -1,41 +1,68 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { execCommand } from "@getpaseo/plugin/server";
-import { goalSchedule, goalSend } from "./shared/goal";
+import {
+  clearGoal,
+  handleTurnEnded,
+  listAllGoals,
+  pauseGoal,
+  resumeGoal,
+  scheduleGoal,
+  setGoal,
+  showStatus,
+} from "./server/engine";
+import {
+  goalClearRpc,
+  goalListRpc,
+  goalPauseRpc,
+  goalResumeRpc,
+  goalScheduleRpc,
+  goalSetRpc,
+  goalStatusRpc,
+} from "./shared/goal";
+
+const LOG_PREFIX = "[goal-command]";
 
 export default function contribute(server: PluginServerContext) {
-  server.handle(goalSend, async ({ agentId, text }, { paseo }) => {
-    await paseo.agents.ref(agentId).send(text, { activeTurnBehavior: "queue" });
-    return { sent: true };
+  server.handle(goalSetRpc, async (input, { paseo }) => {
+    const goal = await setGoal(paseo, input);
+    return { ok: goal !== null, goal };
   });
 
-  server.handle(goalSchedule, async ({ spec, prompt }) => {
-    const args = ["schedule", "create"];
-    if (spec.every) args.push("--every", spec.every);
-    if (spec.cron) args.push("--cron", spec.cron);
-    if (spec.timezone) args.push("--timezone", spec.timezone);
-    if (spec.name) args.push("--name", spec.name);
-    if (spec.provider) args.push("--provider", spec.provider);
-    if (spec.mode) args.push("--mode", spec.mode);
-    if (spec.cwd) args.push("--cwd", spec.cwd);
-    if (spec.maxRuns !== undefined) args.push("--max-runs", String(spec.maxRuns));
-    if (spec.expiresIn) args.push("--expires-in", spec.expiresIn);
-    if (spec.runNow) args.push("--run-now");
-    if (spec.archiveOnFinish === false) args.push("--no-archive-on-finish");
-    args.push("--json", prompt);
+  server.handle(goalStatusRpc, async ({ agentId }, { paseo }) => {
+    const goal = await showStatus(paseo, agentId);
+    return { ok: goal !== null, goal };
+  });
 
-    const { stdout } = await execCommand("paseo", args);
-    let id: string | null = null;
-    let name: string | null = null;
+  server.handle(goalClearRpc, async ({ agentId }, { paseo }) => {
+    const goal = await clearGoal(paseo, agentId);
+    return { ok: goal !== null, goal };
+  });
+
+  server.handle(goalPauseRpc, async ({ agentId }, { paseo }) => {
+    const goal = await pauseGoal(paseo, agentId);
+    return { ok: goal !== null, goal };
+  });
+
+  server.handle(goalResumeRpc, async ({ agentId }, { paseo }) => {
+    const goal = await resumeGoal(paseo, agentId);
+    return { ok: goal !== null, goal };
+  });
+
+  server.handle(goalListRpc, async () => {
+    return { goals: await listAllGoals() };
+  });
+
+  server.handle(goalScheduleRpc, async (input, { paseo }) => {
+    return scheduleGoal(paseo, input);
+  });
+
+  server.on("agent.turn_ended", async (event, { paseo }) => {
     try {
-      const parsed = JSON.parse(stdout) as { id?: string, name?: string };
-      id = parsed.id ?? null;
-      name = parsed.name ?? null;
+      await handleTurnEnded(event.agent.id, event.turnId, event.outcome, paseo);
+    } catch (error) {
+      console.error(`${LOG_PREFIX} turn_ended handler failed: ${String(error)}`);
     }
-    catch {
-      // Non-JSON output: the schedule was still created; report without ids.
-    }
-    return { id, name };
   });
 
+  console.log(`${LOG_PREFIX} server ready`);
   return () => {};
 }

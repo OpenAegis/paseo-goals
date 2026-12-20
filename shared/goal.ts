@@ -1,20 +1,103 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-// /goal <objective> in the composer → deliver the objective to the agent as a
-// queued prompt. Queue (not interrupt) so a running turn is never hijacked.
-export const goalSend = defineRpc({
-  name: "goal.send",
-  input: z.object({
-    agentId: z.string(),
-    text: z.string().min(1),
-  }),
-  output: z.object({ sent: z.boolean() }),
+export const GOAL_ITEM_KIND = "goal-command.item";
+export const GOAL_ITEM_VERSION = 1;
+export const DEFAULT_MAX_NUDGES = 20;
+export const MAX_CONSECUTIVE_FAILURES = 3;
+
+export const goalStatusSchema = z.enum(["active", "paused", "completed", "blocked"]);
+export type GoalStatus = z.infer<typeof goalStatusSchema>;
+
+export const goalSchema = z.object({
+  agentId: z.string(),
+  agentTitle: z.string().optional(),
+  objective: z.string(),
+  status: goalStatusSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  nudges: z.number().int().min(0),
+  maxNudges: z.number().int().min(1),
+  consecutiveFailures: z.number().int().min(0),
+  completedAt: z.string().optional(),
+  blockedReason: z.string().optional(),
+  pausedReason: z.string().optional(),
+});
+export type Goal = z.infer<typeof goalSchema>;
+
+export const goalItemPhaseSchema = z.enum([
+  "set",
+  "status",
+  "nudge",
+  "complete",
+  "blocked",
+  "paused",
+  "resumed",
+  "cleared",
+  "failed",
+  "limit",
+  "scheduled",
+  "notice",
+]);
+export type GoalItemPhase = z.infer<typeof goalItemPhaseSchema>;
+
+export const goalItemDataSchema = z.object({
+  phase: goalItemPhaseSchema,
+  objective: z.string().optional(),
+  status: goalStatusSchema.optional(),
+  nudges: z.number().optional(),
+  maxNudges: z.number().optional(),
+  reason: z.string().optional(),
+});
+export type GoalItemData = z.infer<typeof goalItemDataSchema>;
+
+const goalResultSchema = z.object({
+  ok: z.boolean(),
+  goal: goalSchema.nullable(),
 });
 
-// /goal --every 30m <objective> (or --cron) → register a Paseo schedule that
-// starts a fresh agent run with the objective on a cadence.
-export const scheduleSpec = z.object({
+export const goalSetRpc = defineRpc({
+  name: "goal.set",
+  input: z.object({
+    agentId: z.string(),
+    agentTitle: z.string().optional(),
+    objective: z.string(),
+    maxNudges: z.number().int().min(1).max(100).optional(),
+  }),
+  output: goalResultSchema,
+});
+
+export const goalStatusRpc = defineRpc({
+  name: "goal.status",
+  input: z.object({ agentId: z.string() }),
+  output: goalResultSchema,
+});
+
+export const goalClearRpc = defineRpc({
+  name: "goal.clear",
+  input: z.object({ agentId: z.string() }),
+  output: goalResultSchema,
+});
+
+export const goalPauseRpc = defineRpc({
+  name: "goal.pause",
+  input: z.object({ agentId: z.string() }),
+  output: goalResultSchema,
+});
+
+export const goalResumeRpc = defineRpc({
+  name: "goal.resume",
+  input: z.object({ agentId: z.string() }),
+  output: goalResultSchema,
+});
+
+export const goalListRpc = defineRpc({
+  name: "goal.list",
+  input: z.object({}),
+  output: z.object({ goals: z.array(goalSchema) }),
+});
+
+export const scheduleSpecSchema = z.object({
   every: z.string().optional(),
   cron: z.string().optional(),
   timezone: z.string().optional(),
@@ -24,20 +107,21 @@ export const scheduleSpec = z.object({
   cwd: z.string().optional(),
   maxRuns: z.number().int().positive().optional(),
   expiresIn: z.string().optional(),
-  runNow: z.boolean().optional(),
-  archiveOnFinish: z.boolean().optional(),
 });
+export type ScheduleSpec = z.infer<typeof scheduleSpecSchema>;
 
-export type ScheduleSpec = z.infer<typeof scheduleSpec>;
-
-export const goalSchedule = defineRpc({
+export const goalScheduleRpc = defineRpc({
   name: "goal.schedule",
   input: z.object({
-    spec: scheduleSpec,
-    prompt: z.string().min(1),
+    agentId: z.string(),
+    agentTitle: z.string().optional(),
+    spec: scheduleSpecSchema,
+    objective: z.string(),
   }),
   output: z.object({
+    ok: z.boolean(),
     id: z.string().nullable(),
     name: z.string().nullable(),
+    error: z.string().nullable(),
   }),
 });
