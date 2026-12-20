@@ -1,12 +1,12 @@
-import { useTranslation } from "@getpaseo/plugin/client";
+import { useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { ComposerPill } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Goal } from "../shared/goal";
-import type { InstructionsDisplay } from "../shared/settings";
+import { goalSettings, type InstructionsDisplay } from "../shared/settings";
 import { goalText } from "./i18n";
 import { GoalStatusRow } from "./goal-status-row";
-import { formatNudgeCounter } from "./nudge-counter";
+import { formatNudgeCounter, truncateObjective } from "./nudge-counter";
 import { STATUS_ICON } from "./goal-footer";
 
 type Theme = Parameters<typeof GoalStatusRow>[0]["theme"];
@@ -102,10 +102,17 @@ export function GoalStatusPreview({
     </View>
   ) : null;
 
+  // Mirror the real pill: settings-driven counter and truncation, or the
+  // preview lies about exactly the knobs this screen changes.
+  const settings = useSettings(goalSettings);
+  const counterStyle = settings.status === "ready" ? settings.values.counterStyle : "fraction";
+  const objectiveLength = settings.status === "ready" ? settings.values.objectiveLength : "short";
+  const counter = formatNudgeCounter(goal?.nudges ?? 0, goal?.maxNudges ?? 0, counterStyle);
+  const pillObjective = goal ? truncateObjective(goal.objective, objectiveLength) : "";
   const pill = goal ? (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}
-      label={`${[...goal.objective].length > 24 ? `${[...goal.objective].slice(0, 24).join("")}…` : goal.objective} · ${formatNudgeCounter(goal.nudges, goal.maxNudges)}`}
+      label={counter ? `${pillObjective} · ${counter}` : pillObjective}
       title={goal.objective}
       onPress={() => {}}
     />
