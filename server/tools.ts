@@ -20,7 +20,7 @@ function toolResult(ok: boolean, text: string, data?: unknown): { text: string; 
  * persists state and appends the timeline item.
  */
 export const setGoalTool = defineAgentTool({
-  name: "set_goal",
+  name: "add_goal",
   title: "Set goal",
   description:
     "Set a persistent goal for yourself: you will be auto-continued across turns until you finish it with <goal-complete/> or report <goal-blocked>reason</goal-blocked>. Use when the user asks you to pursue, monitor or complete an objective persistently. · 为自己设定持续目标：之后每轮结束会被自动催续，直到你完成（输出 <goal-complete/>）或报告受阻（<goal-blocked>原因</goal-blocked>）。用户让你持续跟进/盯着/完成某个目标时使用。",
