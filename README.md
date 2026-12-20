@@ -1,30 +1,46 @@
 # Goal Command
 
-Real goal mode for Paseo: an agent keeps working on one objective across turns until it finishes or gets blocked — with a clean chat, native UI controls, and recurring scheduled goals.
-
-## Quick start
-
-```
-/goal <objective>        set this agent's goal
-/goal status             show the current goal
-/goal pause | resume | clear
-```
-
-The chat shows exactly what you typed, with a small 🎯 goal badge — the instructions the agent needs travel as an attachment, not as bubble noise. Auto-continue messages are invisible in the chat; watch progress in the composer pill (or footer, switchable in settings) and edit the objective inline anytime.
+Real goal mode for Paseo: an agent keeps working on one objective across turns until it finishes, gets blocked, or hits a limit — plus recurring scheduled goals on a cadence.
 
 ## Features
 
-- Unlimited auto-continue by default (`--max=N` to cap)
-- Chat-native status: composer pill / footer / pinned (experimental), switchable in settings, icon-only actions, live interactive preview
-- Objective editing without resetting progress
-- Recurring goals: `/goal --every 30m <objective>` or `--cron "0 9 * * *" <objective>` (needs the `paseo` CLI)
-- Goal attachment source in the composer "+" menu — attach any agent's goal snapshot as context
-- English/中文 UI
+- **Persistent goals per agent.** `/goal <objective>` stores a goal for the current agent. The chat message is your verbatim `/goal ...` text; the full goal-mode instructions travel as a text/plain attachment, so the bubble stays clean while the agent still receives the complete protocol. After every turn the plugin inspects the agent's last output and either nudges it to continue, marks the goal completed, blocked, or paused.
+- **Lifecycle subcommands.** `/goal status`, `/goal pause`, `/goal resume`, `/goal clear` (aliases: `stop`, `off`, `cancel`). `/goal` with no arguments shows status.
+- **Auto-continue, unlimited by default.** Goals keep nudging the agent until it completes or gets blocked — no limit unless you pass `--max=N`. Three consecutive failed sends pause the goal automatically; a canceled turn pauses it too. Continue messages never appear in the chat (erased by a timeline transformer); only the goal status pill/card shows progress.
+- **Goals screen.** A sidebar "Goals" entry (Target icon) and a Command Center item open a screen listing every goal with status badges, nudge counters, Pause/Resume/Clear buttons, and an "Open agent" jump.
+- **Chat-native UI.** The `/goal` message renders with an inline 🎯 goal badge (timeline transformer); instructions visibility is a display-layer setting (`chip`/`hidden`/`inline`). A per-agent status control shows the live goal: composer pill (default), scrolling chat footer, or a pinned-floating position (viewport-fixed above the input, zero DOM manipulation) — switchable in settings. Objective editing (inline, no nudge reset), Pause/Resume/Clear from the pill popover or footer. Settings screen with a live interactive preview.
+- **Goal attachment source.** The composer "+" menu can attach a structured snapshot of any agent's goal as prompt context, or start a new goal: pick "Add new goal", type the objective, send — the receiving agent sets it via its add_goal tool.
+- **Clean timeline.** Goal progress lives in the composer card/pill — no timeline rows. Nudge messages are sent with empty display text and render nothing; attachment instructions travel as chat-history context, so user bubbles show exactly what was typed.
+- **Scheduled goals.** `/goal --every 30m <objective>` or `--cron "0 9 * * *" <objective>` registers a `paseo schedule` that starts a fresh agent run with the objective on that cadence. See flags below.
 
 ## Marker protocol
 
-Agents end their final message with `<goal-complete/>` when done or `<goal-blocked>reason</goal-blocked>` when stuck. The plugin watches every turn and continues, completes, or pauses accordingly.
+The continue messages instruct the agent to end its final message with exactly one of:
+
+- `<goal-complete/>` — objective fully achieved → goal status `completed`
+- `<goal-blocked>reason</goal-blocked>` — genuinely stuck → goal status `blocked` with the reason
+
+The scanner checks the last ~3 non-empty lines of the latest assistant output (markdown/quote decoration stripped). No marker → auto-continue nudge.
+
+## Commands
+
+```
+/goal <objective>                                   set/replace this agent's goal
+/goal --max=N <objective>                           cap auto-continues (default: unlimited)
+/goal status | pause | resume | clear               lifecycle
+/goal --every <dur> [flags] <objective>            recurring scheduled goal
+/goal --cron <expr> [flags] <objective>            cron scheduled goal
+```
+
+Schedule flags: `--every`, `--cron`, `--timezone`, `--name`, `--provider`, `--mode`, `--cwd`, `--max-runs`, `--expires-in`. `--provider` defaults to the current agent's provider. `--every` and `--cron` are mutually exclusive.
+
+Scheduled goals are independent of the goal state file: each schedule firing spawns a new agent run whose prompt contains the objective plus the marker protocol. Manage them with `paseo schedule list` / `paseo schedule` commands.
 
 ## Requirements
 
-Paseo ≥ 0.22.1. Details in [OVERVIEW.md](OVERVIEW.md).
+- Paseo >= 0.22.1
+- The `paseo` CLI on PATH for the `--every`/`--cron` scheduled-goal form (one-shot goals need no CLI)
+
+## State
+
+Goals persist in `~/.paseo/plugin-state/goal-command.json` (atomic tmp+rename writes, cached in memory). Override the path with `GOAL_COMMAND_STATE_FILE`.
