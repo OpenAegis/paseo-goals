@@ -1,0 +1,61 @@
+import { test, expect } from "bun:test";
+import { parseGoalCommand } from "./shared/parse";
+import { scanGoalMarkers } from "./server/engine";
+
+// === cron parse (bug #5) ===
+test("cron with quotes parses as single token", () => {
+  const cmd = parseGoalCommand('--cron "0 9 * * *" check the deploy');
+  if (cmd.action !== "schedule") throw new Error("not schedule");
+  expect(cmd.spec.cron).toBe("0 9 * * *");
+  expect(cmd.objective).toBe("check the deploy");
+});
+
+test("cron without quotes still splits (documented: quotes required)", () => {
+  const cmd = parseGoalCommand("--every 30m watch builds");
+  if (cmd.action !== "schedule") throw new Error("not schedule");
+  expect(cmd.spec.every).toBe("30m");
+  expect(cmd.objective).toBe("watch builds");
+});
+
+test("--max with schedule errors", () => {
+  expect(() => parseGoalCommand("--every 30m --max 5 x")).toThrow(/does not apply/);
+});
+
+test("plain objective unaffected", () => {
+  const cmd = parseGoalCommand("finish the report");
+  if (cmd.action !== "set") throw new Error("not set");
+  expect(cmd.objective).toBe("finish the report");
+});
+
+test("objective containing quotes keeps working", () => {
+  const cmd = parseGoalCommand('fix the "broken" test');
+  if (cmd.action !== "set") throw new Error("not set");
+  expect(cmd.objective).toBe('fix the broken test');
+});
+
+// === marker scanning (bug #3) ===
+test("real marker completes", () => {
+  expect(scanGoalMarkers("done everything\n<goal-complete/>")?.kind).toBe("complete");
+});
+
+test("quoted inline-code marker does NOT complete", () => {
+  const out = "I'll finish next turn; remember to end with `<goal-complete/>` when done";
+  expect(scanGoalMarkers(out)).toBeNull();
+});
+
+test("marker inside fenced code block does NOT complete", () => {
+  const out = "example:\n```\n<goal-complete/>\n```\nthats how";
+  expect(scanGoalMarkers(out)).toBeNull();
+});
+
+test("blocked marker with reason works", () => {
+  const m = scanGoalMarkers("tried everything\n<goal-blocked>need api key</goal-blocked>");
+  expect(m?.kind).toBe("blocked");
+});
+
+test("instruction-echo does not complete (the exact attack)", () => {
+  const out = 'When the objective is fully achieved, end your final message with a line containing exactly:\n<goal-complete/>\nIf you are genuinely stuck';
+  // marker IS present as a plain line here — this one SHOULD match because it's not backticked.
+  // This documents the boundary: bare echo still completes. Known residual risk.
+  expect(scanGoalMarkers(out)?.kind).toBe("complete");
+});

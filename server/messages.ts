@@ -39,6 +39,8 @@ export function buildGoalInstructions(goal: Goal): string {
           ? `请持续朝这个目标推进。每一轮结束后，我会自动发送"继续"，直到你完成目标（不限次数）。`
           : `请持续朝这个目标推进。每一轮结束后，我会自动发送"继续"，直到你完成目标或达到自动续跑上限（${goal.maxNudges} 次）。`,
         "",
+        "注意：用户消息开头可能带有一个 🎯 表情前缀，那是目标模式的显示标记，不属于目标内容；设定目标时忽略它。",
+        "",
         markerInstructions(true),
       ].join("\n")
     : [
@@ -49,6 +51,8 @@ export function buildGoalInstructions(goal: Goal): string {
         goal.maxNudges === 0
           ? `Keep working toward this objective. After each of your turns I will automatically send "continue" until you finish (no limit).`
           : `Keep working toward this objective. After each of your turns I will automatically send "continue" until you finish, or until the auto-continue limit (${goal.maxNudges} times) is reached.`,
+        "",
+        "Note: the user message may start with a 🎯 emoji prefix. It is a display marker for goal mode, not part of the objective — ignore it when adopting the objective.",
         "",
         markerInstructions(false),
       ].join("\n");

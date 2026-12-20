@@ -68,18 +68,22 @@ async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?
 }
 
 /**
- * Kickoff send: the user's verbatim text is the message body; the full goal
- * instructions always travel as a text/plain attachment (the agent input —
- * attachments render no bubble UI). `instructionsDisplay` only controls how
- * the timeline transformer renders the row, never what is sent. The send
- * carries `messageId: goal-kickoff:<agentId>` so the transformer matches the
- * row synchronously, without any client-side index.
+ * Kickoff send: the user's verbatim text prefixed with a "🎯 " marker is the
+ * message body — the prefix survives every renderer (beautiful-chat claims
+ * user_message transforms first-wins with uncontrollable plugin order, so a
+ * transformer-only badge is unreliable). When OUR transformer does win, it
+ * strips the prefix in its own badge rendering, so it never doubles. Agents
+ * are told to ignore the prefix when adopting the objective (see instructions
+ * attachment). The full goal instructions always travel as a text/plain
+ * attachment. The send carries `messageId: goal-kickoff:<agentId>` so the
+ * transformer matches the row synchronously.
  */
 async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText: string): Promise<boolean> {
   const instructions = buildGoalInstructions(goal);
   const messageId = `goal-kickoff:${agentId}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const displayText = `🎯 ${sourceText}`;
   try {
-    await paseo.agents.ref(agentId).send(sourceText, {
+    await paseo.agents.ref(agentId).send(displayText, {
       activeTurnBehavior: "steer",
       messageId,
       attachments: [
@@ -97,7 +101,7 @@ async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText
     console.error(
       `${LOG_PREFIX} attachment send rejected agent=${agentId}: ${String(error)}; falling back to plain message`,
     );
-    return sendToAgent(paseo, agentId, sourceText, { messageId });
+    return sendToAgent(paseo, agentId, displayText, { messageId });
   }
 }
 
@@ -243,24 +247,37 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     });
     return goal;
   }
-  const nudges = goal.maxNudges === 0 ? goal.nudges + 1 : Math.min(goal.nudges + 1, goal.maxNudges);
+  // Resume grants a fresh continuation budget: a goal blocked at its cap is
+  // otherwise un-resumable (one turn later it re-blocks on the same count).
+  // The resume send itself is NOT a nudge — the turn-end handler counts the
+  // continuation that follows.
+  const wasCapped = goal.maxNudges > 0 && goal.nudges >= goal.maxNudges;
   const updated: Goal = {
     ...goal,
     status: "active",
-    nudges,
+    nudges: wasCapped ? 0 : goal.nudges,
     pausedReason: undefined,
     consecutiveFailures: 0,
     updatedAt: new Date().toISOString(),
   };
-  delete (updated as { completedAt?: string }).completedAt;
+  delete updated.completedAt;
   await putGoal(updated);
+  const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, updated.nudges + 1, buildContinueMessage(updated, updated.nudges + 1)));
+  if (!sent) {
+    const reverted: Goal = { ...goal, updatedAt: new Date().toISOString() };
+    await putGoal(reverted);
+    await appendGoalItem(paseo, agentId, {
+      phase: "notice",
+      reason: "恢复失败：消息发送未送达，目标保持原状态 · resume failed: send did not go through, goal unchanged",
+    });
+    return reverted;
+  }
   await appendGoalItem(paseo, agentId, {
     phase: "resumed",
     objective: updated.objective,
     nudges: updated.nudges,
     maxNudges: updated.maxNudges,
   });
-  await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, updated.nudges, buildContinueMessage(updated, updated.nudges)));
   console.log(`${LOG_PREFIX} goal resumed agent=${agentId}`);
   return updated;
 }
@@ -417,12 +434,21 @@ function normalizeLine(line: string): string {
 }
 
 export function scanGoalMarkers(output: string): GoalMarker {
-  const lines = output
+  // Fenced code blocks never count — agents quoting the protocol back (very
+  // common, the instructions themselves mention the markers) must not
+  // self-complete the goal.
+  const unfenced = output.replace(/```[\s\S]*?(```|$)/g, "\n");
+  const lines = unfenced
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
     .slice(-3);
   for (const line of lines.reverse()) {
+    // A marker inside an inline code span (surrounded by backticks) is a
+    // quote, not a completion — test the raw line before normalization.
+    if (/`[^`]*<goal-(complete|blocked)/.test(line)) {
+      continue;
+    }
     const normalized = normalizeLine(line);
     const blocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(normalized);
     if (blocked) {
@@ -509,8 +535,17 @@ export async function handleTurnEnded(
     return;
   }
 
+  // Lost-update guard: the timeline refetch is a slow network call. If the
+  // user cleared or replaced the goal while we were fetching, every write
+  // below would resurrect or clobber their action. Re-read and bail.
+  const output = await fetchTurnOutput(paseo, agentId, turnId);
+  const current = await getGoal(agentId);
+  if (!current || current.status !== "active" || current.objective !== goal.objective || current.updatedAt !== goal.updatedAt) {
+    console.log(`${LOG_PREFIX} turn-end processing dropped: goal changed concurrently agent=${agentId}`);
+    return;
+  }
   const reset: Goal = { ...goal, consecutiveFailures: 0, updatedAt: now };
-  const marker = scanGoalMarkers(await fetchTurnOutput(paseo, agentId, turnId));
+  const marker = scanGoalMarkers(output);
 
   if (marker?.kind === "complete") {
     const completed: Goal = { ...reset, status: "completed", completedAt: now };
@@ -557,7 +592,21 @@ export async function handleTurnEnded(
     return;
   }
 
-  const nudged: Goal = { ...reset, nudges: reset.nudges + 1 };
+  // Increment after a successful send — a failed send must not burn the
+  // continuation budget (a capped goal would lose nudges to network flakes).
+  const nextNudge = reset.nudges + 1;
+  const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, nextNudge, buildContinueMessage(reset, nextNudge)));
+  if (!sent) {
+    const paused: Goal = { ...reset, status: "paused", pausedReason: "auto-continue send failed" };
+    await putGoal(paused);
+    await appendGoalItem(paseo, agentId, {
+      phase: "paused",
+      objective: goal.objective,
+      reason: "自动续跑发送失败，已暂停 · auto-continue send failed; paused",
+    });
+    return;
+  }
+  const nudged: Goal = { ...reset, nudges: nextNudge };
   await putGoal(nudged);
   await appendGoalItem(paseo, agentId, {
     phase: "nudge",
@@ -565,15 +614,5 @@ export async function handleTurnEnded(
     nudges: nudged.nudges,
     maxNudges: nudged.maxNudges,
   });
-  const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, nudged.nudges, buildContinueMessage(nudged, nudged.nudges)));
-  if (!sent) {
-    const paused: Goal = { ...nudged, status: "paused", pausedReason: "auto-continue send failed" };
-    await putGoal(paused);
-    await appendGoalItem(paseo, agentId, {
-      phase: "paused",
-      objective: goal.objective,
-      reason: "自动续跑发送失败，已暂停 · auto-continue send failed; paused",
-    });
-  }
   console.log(`${LOG_PREFIX} auto-continue ${nudged.nudges}/${nudged.maxNudges} agent=${agentId}`);
 }

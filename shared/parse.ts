@@ -41,8 +41,23 @@ function camelFlag(flag: string): string {
  *   /goal --every 30m [flags] <objective>  → recurring scheduled goal
  *   /goal --cron "0 9 * * *" <objective>   → cron scheduled goal
  */
+/**
+ * Quote-aware tokenization: cron expressions contain spaces (`0 9 * * *`)
+ * and only survive as a single token when quoted. Double quotes are stripped;
+ * unquoted input splits on whitespace as before.
+ */
+function tokenize(raw: string): string[] {
+  const tokens: string[] = [];
+  const pattern = /"([^"]*)"|(\S+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(raw)) !== null) {
+    tokens.push(match[1] ?? match[2]!);
+  }
+  return tokens;
+}
+
 export function parseGoalCommand(raw: string): GoalCommand {
-  const tokens = raw.trim().split(/\s+/).filter(Boolean);
+  const tokens = tokenize(raw.trim()).filter(Boolean);
   const spec: Record<string, unknown> = {};
   const words: string[] = [];
   let maxNudges: number | undefined;
@@ -98,6 +113,9 @@ export function parseGoalCommand(raw: string): GoalCommand {
   if (spec.every || spec.cron) {
     if (spec.every && spec.cron) {
       throw new Error("Use either --every or --cron, not both.");
+    }
+    if (maxNudges !== undefined) {
+      throw new Error("--max does not apply to scheduled goals (each run starts a fresh goal).");
     }
     return { action: "schedule", spec: spec as ScheduleSpec, objective: text };
   }

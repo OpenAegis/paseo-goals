@@ -9,10 +9,12 @@
     "index.server.ts",
     "shared/",
     "server/",
-    "client/"
+    "client/",
+    "verify.test.ts"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.22.1",
