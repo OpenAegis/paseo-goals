@@ -137,7 +137,13 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     ? true
     : await sendKickoff(paseo, goal.agentId, goal, input.sourceText);
   if (!sent) {
-    console.error(`${LOG_PREFIX} kickoff send failed agent=${goal.agentId}; goal saved, user can /goal resume`);
+    // A failed kickoff leaves the agent untouched — the goal would sit
+    // "active" forever with no turn ever happening, indistinguishable from a
+    // working one. Pause it honestly; resume re-sends when the host recovers.
+    const paused: Goal = { ...goal, status: "paused", pausedReason: "kickoff send failed" };
+    await putGoal(paused);
+    console.error(`${LOG_PREFIX} kickoff send failed agent=${goal.agentId}; goal paused, resume to retry`);
+    return paused;
   }
   console.log(`${LOG_PREFIX} goal set agent=${goal.agentId} maxNudges=${goal.maxNudges}`);
   return goal;
