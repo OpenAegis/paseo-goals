@@ -61,10 +61,13 @@ export function GoalPillItem({ agentId, openPopover }: PluginComposerPillItemPro
   }
 
   const objective = truncateObjective(goal.objective, settings.values.objectiveLength);
+  // Respect counterStyle everywhere — the pill omitted it and would render a
+  // literal "null" segment in hidden mode.
+  const counter = formatNudgeCounter(goal.nudges, goal.maxNudges, settings.values.counterStyle);
   return (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}
-      label={`${objective} · ${formatNudgeCounter(goal.nudges, goal.maxNudges)}`}
+      label={counter ? `${objective} · ${counter}` : objective}
       title={`${t(`status.${goal.status}`)} · ${goal.objective}`}
       onPress={() => openPopover(GoalPopover)}
     />
