@@ -1,6 +1,6 @@
 import { useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Goal } from "../shared/goal";
 import { goalText } from "./i18n";
@@ -74,6 +74,18 @@ export function GoalStatusRow({
   const { t } = useTranslation(goalText);
   const [draft, setDraft] = useState(goal.objective);
   const [limitDraft, setLimitDraft] = useState(goal.maxNudges === 0 ? "" : String(goal.maxNudges));
+  // Drafts initialize once — re-sync only when editing is ENTERED, or a
+  // reopened editor shows the stale draft of the previous session. Syncing
+  // on every goal change would clobber in-progress typing when a poll
+  // updates the goal mid-edit.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (editing && !wasEditing.current) {
+      setDraft(goal.objective);
+      setLimitDraft(goal.maxNudges === 0 ? "" : String(goal.maxNudges));
+    }
+    wasEditing.current = editing;
+  }, [editing, goal.objective, goal.maxNudges]);
   const fs = theme.fontSize?.content ?? 12;
   const statusColor = statusColorOf(goal, theme);
   const settingsState = useSettings(goalSettings);
