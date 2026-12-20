@@ -149,7 +149,9 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   const cardRef = useRef<View>(null);
   const position = settings.status === "ready" ? settings.values.statusPosition : null;
   const pinned = position === "pinned" && Platform.OS === "web";
-  const inFooter = position === "footer";
+  // pinned can't float off the web — without this fallback the card would
+  // render nowhere at all on native, hiding the goal entirely.
+  const inFooter = position === "footer" || (position === "pinned" && Platform.OS !== "web");
   const visible = Boolean(state.goal) && (pinned || inFooter) && settings.status === "ready";
   useFixedPinning(cardRef, visible && pinned);
 
