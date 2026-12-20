@@ -22,12 +22,25 @@ import { GoalFooter } from "./client/goal-footer";
 import { GoalPillItem } from "./client/goal-pill";
 import { GoalSettingsScreen } from "./client/goal-settings-screen";
 import { KickoffMessage } from "./client/kickoff-message";
-import { NudgeMessage } from "./client/nudge-message";
 import { goalText } from "./client/i18n";
 import { z } from "zod";
 import { goalAttachmentSource } from "./shared/attachment";
 
 const SCREEN_ID = "goal-command";
+
+/**
+ * Content fallback recognizing auto-continue messages written before
+ * messageId tagging existed. Mirrors buildContinueMessage exactly: zh uses
+ * fullwidth quotes/parens, en uses ASCII. Both require the counter line.
+ */
+const CONTINUE_PATTERNS = [
+  /^继续推进目标："[\s\S]*"\n（自动续跑 \d+\/\d+）/,
+  /^Continue toward the goal: "[\s\S]*"\n\(auto-continue \d+\/\d+\)/,
+];
+
+function isContinueMessageText(text: string): boolean {
+  return CONTINUE_PATTERNS.some((pattern) => pattern.test(text));
+}
 
 async function submitGoalCommand(context: PluginAgentCommandContext & { args: string }) {
   const agentId = context.agent.id;
@@ -156,18 +169,12 @@ export default function contribute(client: PluginClientContext) {
           ],
         };
       }
-      const nudgeMatch = /^goal-nudge:([^:]+):(\d+)$/.exec(messageId);
-      if (nudgeMatch) {
-        return {
-          items: [
-            {
-              type: "plugin",
-              kind: "goal-nudge",
-              version: 1,
-              data: { agentId: nudgeMatch[1], nudge: Number(nudgeMatch[2]) },
-            },
-          ],
-        };
+      // Auto-continue messages are noise: remove them entirely from the
+      // timeline. The agent still receives the full instruction text; only
+      // the chat display is dropped. Two matches: the tagged messageId, and
+      // a content fallback for history written before tagging existed.
+      if (/^goal-nudge:[^:]+:\d+$/.test(messageId) || isContinueMessageText(item.text)) {
+        return { items: [] };
       }
       return undefined;
     },
@@ -178,13 +185,6 @@ export default function contribute(client: PluginClientContext) {
     version: 1,
     schema: z.object({ text: z.string(), agentId: z.string() }),
     Component: KickoffMessage,
-  });
-
-  client.addTimelineRenderer({
-    kind: "goal-nudge",
-    version: 1,
-    schema: z.object({ agentId: z.string(), nudge: z.number().int() }),
-    Component: NudgeMessage,
   });
 
   client.addCommandCenterItem({
