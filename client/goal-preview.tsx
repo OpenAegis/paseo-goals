@@ -162,6 +162,15 @@ export function GoalStatusPreview({
         ) : null}
       </View>
 
+      {/* Pinned card: sits between the pill track and the composer, exactly
+          where the fixed-position web hack anchors it in the real client. */}
+      {position === "pinned" && card ? (
+        <View style={{ alignSelf: "stretch" }}>
+          {card}
+          <Text style={{ color: theme.colors.accent, fontSize: 9, marginTop: 2 }}>↑</Text>
+        </View>
+      ) : null}
+
       {/* Composer */}
       <View
         style={{
@@ -176,25 +185,6 @@ export function GoalStatusPreview({
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>{t("preview.composerPlaceholder")}</Text>
       </View>
 
-      {/* Pinned overlay: absolute inside the preview canvas — real mode is
-          viewport-fixed; the miniature shows relative position. */}
-      {position === "pinned" && card ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: "absolute",
-            bottom: 34,
-            left: 12,
-            right: 12,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 4,
-          }}
-        >
-          {card}
-          <Text style={{ color: theme.colors.accent, fontSize: 9 }}>←</Text>
-        </View>
-      ) : null}
     </View>
   );
 }

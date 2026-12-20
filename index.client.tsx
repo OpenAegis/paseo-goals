@@ -24,6 +24,7 @@ import { GoalSettingsScreen } from "./client/goal-settings-screen";
 import { KickoffMessage } from "./client/kickoff-message";
 import { goalText } from "./client/i18n";
 import { z } from "zod";
+
 import { goalAttachmentSource } from "./client/attachment";
 
 const SCREEN_ID = "goal-command";
@@ -158,16 +159,17 @@ export default function contribute(client: PluginClientContext) {
     transform({ item }) {
       const messageId = item.messageId ?? "";
       if (messageId.startsWith("goal-kickoff:")) {
-        return {
+        const result = {
           items: [
             {
-              type: "plugin",
+              type: "plugin" as const,
               kind: "goal-kickoff",
               version: 1,
               data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length).split(":")[0] ?? "" },
             },
           ],
         };
+        return result;
       }
       // Auto-continue messages are noise: remove them entirely from the
       // timeline. The agent still receives the full instruction text; only
@@ -200,6 +202,5 @@ export default function contribute(client: PluginClientContext) {
 
   // Referenced so the bundler keeps the contract in the client graph.
   void goalListRpc;
-
   return () => {};
 }

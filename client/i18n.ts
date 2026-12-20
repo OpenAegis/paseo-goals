@@ -67,7 +67,7 @@ export const goalText = defineTranslations({
           "Pill anchors in the composer track at every scroll position; the footer card sits at the tail of the transcript, so it can sit high in a short chat.",
         positionFooter: "Chat footer card",
         positionPill: "Composer pill",
-        positionPinned: "Pinned above composer",
+        positionPinned: "Pinned below pill track",
         hideGoalPrefixLabel: "Hide /goal prefix",
         hideGoalPrefixHint:
           "On: the kickoff bubble shows only your arguments. Off: the full /goal <args> text.",
@@ -178,7 +178,7 @@ export const goalText = defineTranslations({
           "胶囊在任何滚动位置都锚定在输入框上方；底部卡片位于消息流末尾，聊天内容短时位置可能偏高。",
         positionFooter: "对话底部卡片",
         positionPill: "输入框胶囊",
-        positionPinned: "固定在输入框上方",
+        positionPinned: "固定在胶囊轨下方",
         hideGoalPrefixLabel: "隐藏 /goal 前缀",
         hideGoalPrefixHint:
           "开启：气泡只显示参数原文。关闭：显示完整 /goal <参数> 文本。",

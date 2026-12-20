@@ -12,9 +12,9 @@ export const goalSettingsSchema = z.object({
   /**
    * Where per-agent goal status surfaces in the chat. `pill` (default) anchors
    * in the composer track at every scroll position; `pinned` overlays the
-   * single-line card fixed above the composer (web only, CSS fixed-position
-   * hack; native falls back to the footer placement); `footer` renders at the
-   * tail of the scrolling transcript.
+   * single-line card fixed just below the composer pill track (web only, DOM
+   * measurement hack; native falls back to the footer placement); `footer`
+   * renders at the tail of the scrolling transcript.
    */
   statusPosition: z.enum(["footer", "pill", "pinned"]).default("pill"),
   /**

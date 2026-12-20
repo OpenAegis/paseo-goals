@@ -75,7 +75,7 @@ async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText
           mimeType: "text/plain",
           text: instructions,
           title: "Goal instructions",
-          contextKind: "goal-instructions",
+          contextKind: "chat_history",
         },
       ],
     });
@@ -126,6 +126,8 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
   await appendGoalItem(paseo, goal.agentId, {
     phase: "set",
     objective,
+    status: "active",
+    nudges: 0,
     maxNudges: goal.maxNudges,
   });
   const sent = input.skipKickoff
@@ -251,11 +253,24 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     nudges: updated.nudges,
     maxNudges: updated.maxNudges,
   });
-  await sendToAgent(paseo, agentId, buildContinueMessage(updated, updated.nudges), {
-    messageId: `goal-nudge:${agentId}:${updated.nudges}:${Math.random().toString(36).slice(2, 8)}`,
-  });
+  await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, updated.nudges, buildContinueMessage(updated, updated.nudges)));
   console.log(`${LOG_PREFIX} goal resumed agent=${agentId}`);
   return updated;
+}
+
+function nudgeOptions(agentId: string, n: number, text: string) {
+  return {
+    messageId: `goal-nudge:${agentId}:${n}:${Math.random().toString(36).slice(2, 8)}`,
+    attachments: [
+      {
+        type: "text" as const,
+        mimeType: "text/plain" as const,
+        text,
+        title: "Goal auto-continue",
+        contextKind: "chat_history",
+      },
+    ],
+  };
 }
 
 export async function listAllGoals(): Promise<Goal[]> {
@@ -543,9 +558,7 @@ export async function handleTurnEnded(
     nudges: nudged.nudges,
     maxNudges: nudged.maxNudges,
   });
-  const sent = await sendToAgent(paseo, agentId, buildContinueMessage(nudged, nudged.nudges), {
-    messageId: `goal-nudge:${agentId}:${nudged.nudges}:${Math.random().toString(36).slice(2, 8)}`,
-  });
+  const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, nudged.nudges, buildContinueMessage(nudged, nudged.nudges)));
   if (!sent) {
     const paused: Goal = { ...nudged, status: "paused", pausedReason: "auto-continue send failed" };
     await putGoal(paused);

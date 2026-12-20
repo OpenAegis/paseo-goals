@@ -1,6 +1,6 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { useSettings, useTranslation } from "@getpaseo/plugin/client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import type { GoalStatus } from "../shared/goal";
 import { goalSettings } from "../shared/settings";
@@ -16,54 +16,122 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
   blocked: "OctagonAlert",
 };
 
+const PINNED_CARD_WIDTH = { width: "100%", maxWidth: 820 } as const;
+
 /**
- * HACK — "pinned" mode: react-native-web passes `position: "fixed"` through
- * as real CSS (the host composer itself relies on this). The wrapper is
- * click-through (`pointerEvents="none"`); the card re-centers on the chat
- * column (the host's default contentMaxWidth, 820px) and is clickable again.
- * The bottom offset is measured live against the host composer's
- * `message-input-root` DOM node via ResizeObserver, because the composer
- * height varies with queued messages, attachments and the toolbar. A host
- * layout change can still break the anchor; non-web platforms fall back to
- * the in-flow footer placement.
+ * HACK: fixed positioning needs pixel geometry, which React Native's layout
+ * system does not expose. The card anchors to our own composer pill's DOM
+ * node: the host renders every pill item with
+ * `data-testid="plugin-composer-pill-<pluginId>-<itemId>"`, which survives
+ * build minification. The card sits at the pill track's bottom edge — exactly
+ * between the track and the queued-messages/input region. When the pill is
+ * absent (hidden because the position isn't `pill`, or the user never set a
+ * goal in it yet) the fallback anchors to the composer input root. Measured
+ * once per frame resize via ResizeObserver + window listeners. Native clients
+ * don't evaluate this (the position falls back to the in-flow footer there).
  */
-function useComposerBottomOffset(): number {
-  const [bottom, setBottom] = useState(120);
+function usePillTrackAnchor(): { top: number; left: number; width: number } {
+  const [rect, setRect] = useState({ top: 0, left: 0, width: 0 });
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") {
       return;
     }
-    let observer: ResizeObserver | null = null;
     const measure = () => {
-      const node = document.querySelector('[data-testid="message-input-root"]');
-      if (!node) {
-        return;
+      const input = document.querySelector('[data-testid="message-input-root"]');
+      const inputRect = input instanceof HTMLElement ? input.getBoundingClientRect() : null;
+      // Horizontal geometry always comes from the input root (same width as
+      // the track); vertical anchoring uses any visible composer pill — never
+      // its parent, which can be a display:contents wrapper (zero rect).
+      const pills = document.querySelectorAll('[data-testid*="plugin-composer-pill"]');
+      let top: number | null = null;
+      for (const pill of Array.from(pills)) {
+        if (!(pill instanceof HTMLElement)) {
+          continue;
+        }
+        const pillRect = pill.getBoundingClientRect();
+        if (pillRect.width > 0 && pillRect.height > 0) {
+          // Pill height ≈ track height; 1-2px padding error is acceptable.
+          top = pillRect.bottom + 2;
+          break;
+        }
       }
-      const rect = node.getBoundingClientRect();
-      setBottom(Math.max(8, Math.round(window.innerHeight - rect.top + 6)));
-    };
-    const attach = () => {
-      const node = document.querySelector('[data-testid="message-input-root"]');
-      if (node) {
-        observer = new ResizeObserver(measure);
-        observer.observe(node);
-        measure();
+      let next: { top: number; left: number; width: number } | null = null;
+      if (inputRect) {
+        next = {
+          top: top ?? inputRect.top - 30,
+          left: inputRect.left,
+          width: inputRect.width,
+        };
+      } else if (top !== null) {
+        next = { top, left: 0, width: 0 };
       }
+      setRect((prev) =>
+        next && (Math.abs(prev.top - next.top) > 1 || Math.abs(prev.left - next.left) > 1 || Math.abs(prev.width - next.width) > 1)
+          ? next
+          : prev,
+      );
     };
-    attach();
-    // The composer mounts after the transcript on first render; retry once.
-    const retry = window.setTimeout(attach, 500);
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    const input = document.querySelector('[data-testid="message-input-root"]');
+    if (observer && input instanceof HTMLElement) {
+      observer.observe(input);
+    }
     window.addEventListener("resize", measure);
+    const interval = window.setInterval(measure, 1000);
     return () => {
       observer?.disconnect();
-      window.clearTimeout(retry);
       window.removeEventListener("resize", measure);
+      window.clearInterval(interval);
     };
   }, []);
-  return bottom;
+  return rect;
 }
 
-const PINNED_CARD_WIDTH = { width: "100%", maxWidth: 820 } as const;
+/**
+ * HACK: `z-index` inside the chat tree cannot win — host ancestors form their
+ * own stacking contexts (`position: relative; z-index: 0` on unistyles layout
+ * containers), so the card always loses to the composer regardless of its
+ * z-index. Browser-verified fix: imperatively move the card's DOM node onto
+ * `document.body`. React keeps writing into the moved node (its reference is
+ * unchanged), while painting and hit-testing follow the body's top-level
+ * stacking context. Cleanup re-appends the node to its original parent so
+ * React's unmount `parent.removeChild` never throws.
+ */
+function useBodyReparent(ref: { current: unknown }, active: boolean) {
+  const originalSlot = useRef<{ parent: HTMLElement; next: Node | null } | null>(null);
+  // No dependency array: React subtree rebuilds (e.g. toggling edit mode) can
+  // recreate the DOM node, so every render must re-ensure the reparenting.
+  useEffect(() => {
+    if (!active || Platform.OS !== "web") {
+      return;
+    }
+    // RNW forwards View refs to the host div on web; guard anyway.
+    const raw = ref.current as unknown;
+    const node = raw instanceof HTMLElement ? raw : null;
+    if (!node) {
+      return;
+    }
+    if (node.parentNode === document.body) {
+      return;
+    }
+    if (!originalSlot.current && node.parentElement) {
+      originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
+    }
+    document.body.appendChild(node);
+    return () => {
+      const slot = originalSlot.current;
+      if (slot && node.parentNode === document.body) {
+        if (slot.next && slot.next.parentNode === slot.parent) {
+          slot.parent.insertBefore(node, slot.next);
+        } else {
+          slot.parent.appendChild(node);
+        }
+      }
+      originalSlot.current = null;
+    };
+  });
+}
 
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   useTranslation(goalText);
@@ -73,7 +141,10 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   }
   const state = useAgentGoal(agentId);
   const [editing, setEditing] = useState(false);
-  const pinnedBottom = useComposerBottomOffset();
+  const anchor = usePillTrackAnchor();
+  const cardRef = useRef<View>(null);
+  const pinnedActive = settings.status === "ready" && settings.values.statusPosition === "pinned" && Platform.OS === "web";
+  useBodyReparent(cardRef, pinnedActive);
 
   if (settings.status !== "ready") {
     return null;
@@ -114,24 +185,23 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   };
 
   if (pinned) {
-    // RNW types don't include `fixed`; verified pass-through in the host bundle.
     return (
       <View
-        pointerEvents="none"
         style={[
           {
             position: "fixed",
-            bottom: pinnedBottom,
-            left: 0,
-            right: 0,
-            zIndex: 50,
-            alignItems: "center",
+            top: anchor.top,
+            left: anchor.width > 0 ? anchor.left + anchor.width / 2 : "50%",
+            transform: "translateX(-50%)",
+            zIndex: 9999,
+            pointerEvents: "auto",
           } as never,
+          PINNED_CARD_WIDTH,
+          cardStyle,
         ]}
+        ref={cardRef}
       >
-        <View pointerEvents="auto" style={[cardStyle, PINNED_CARD_WIDTH]}>
-          {row}
-        </View>
+        {row}
       </View>
     );
   }

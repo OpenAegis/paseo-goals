@@ -33,7 +33,7 @@ const PHASE_ICON: Record<GoalItemPhase, string> = {
 };
 
 const PHASE_META: Record<GoalItemPhase, PhaseMeta> = {
-  set: { tone: "accent", caption: "captions.sentAsGoal" },
+  set: { tone: "accent" },
   status: { tone: "accent" },
   nudge: { tone: "warning" },
   complete: { tone: "success" },
@@ -116,12 +116,6 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
         : null;
 
   if (meta.caption) {
-    // Kickoff rows are replaced by the transformer, which renders its own
-    // indicator (badge and/or caption) — suppress the timeline caption for
-    // the set phase entirely.
-    if (data.phase === "set") {
-      return null;
-    }
     return (
       <View style={styles.captionRow}>
         <View style={styles.captionDot} />
