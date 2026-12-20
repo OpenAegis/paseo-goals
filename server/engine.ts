@@ -11,7 +11,7 @@ import {
   type ScheduleSpec,
 } from "../shared/goal";
 import { latestOutputText } from "./inspect";
-import { buildContinueMessage, buildScheduledPrompt } from "./messages";
+import { buildContinueMessage, buildKickoffMessage, buildScheduledPrompt } from "./messages";
 import { getGoal, listGoals, putGoal, removeGoal } from "./state";
 
 const LOG_PREFIX = "[goal-command]";
@@ -80,9 +80,9 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     objective,
     maxNudges: goal.maxNudges,
   });
-  // Echo the user's original `/goal ...` text; the marker protocol is taught
-  // by the first auto-continue message instead of a generated kickoff.
-  const sent = await sendToAgent(paseo, goal.agentId, input.sourceText);
+  // Bubble leads with the user's verbatim `/goal ...` line, then the
+  // goal-mode instructions (providers like omp have no native /goal).
+  const sent = await sendToAgent(paseo, goal.agentId, buildKickoffMessage(goal, input.sourceText));
   if (!sent) {
     await appendGoalItem(paseo, goal.agentId, {
       phase: "notice",

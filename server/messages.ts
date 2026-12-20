@@ -23,9 +23,36 @@ function markerInstructions(zh: boolean): string {
   ].join("\n");
 }
 
+/**
+ * First message for a new goal: the user's verbatim `/goal ...` line (so the
+ * chat bubble leads with what they typed — same trick codex-goal uses for
+ * providers with a native /goal) followed by the goal-mode instructions the
+ * agent needs, since providers like omp have no native /goal command.
+ */
+export function buildKickoffMessage(goal: Goal, sourceText: string): string {
+  const body = usesCJK(goal.objective)
+    ? [
+        "🎯 已进入目标模式（goal mode）。",
+        "",
+        `目标：${goal.objective}`,
+        "",
+        `请持续朝这个目标推进。每一轮结束后，我会自动发送"继续"，直到你完成目标或达到自动续跑上限（${goal.maxNudges} 次）。`,
+        "",
+        markerInstructions(true),
+      ].join("\n")
+    : [
+        "🎯 Goal mode engaged.",
+        "",
+        `Objective: ${goal.objective}`,
+        "",
+        `Keep working toward this objective. After each of your turns I will automatically send "continue" until you finish, or until the auto-continue limit (${goal.maxNudges} times) is reached.`,
+        "",
+        markerInstructions(false),
+      ].join("\n");
+  return `${sourceText}\n\n${body}`;
+}
+
 export function buildContinueMessage(goal: Goal, nudgeNumber: number): string {
-  // The kickoff is the user's own `/goal ...` text, so the marker protocol is
-  // taught here on every nudge — agents learn it from the first continue.
   if (usesCJK(goal.objective)) {
     return [
       `继续推进目标："${goal.objective}"`,
