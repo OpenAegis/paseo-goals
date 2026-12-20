@@ -29,111 +29,28 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
  * don't evaluate this (the position falls back to the in-flow footer there).
  */
 /**
- * The pinned card is inserted **in-flow** into the composer column, between
- * the pill track and the message input. Earlier iterations floated it with
- * `position: fixed` reparented to `document.body`; that lost every battle
- * that mattered: the card covered popups (z-index wars), its spacing was
- * eyeballed, and nothing re-laid-out on window resize or sidebar toggles.
- * In-flow insertion has none of those problems — the browser lays the card
- * out like any other composer row, full width, correct at every viewport.
+ * Pinned rendering: the card stays at its React-owned position inside the
+ * footer container and visually floats via `position: fixed` — the node
+ * never moves in the DOM, so React's commit never conflicts with it. Every
+ * DOM-reparenting variant crashed in production (`removeChild` on nodes
+ * React no longer owned) and leaked dead duplicate cards; this approach has
+ * no DOM writes at all. Measured live in the host: no ancestor applies
+ * transform/filter/contain, so fixed coordinates are viewport-true.
  *
- * Insertion point: the lowest common ancestor of the pill track and the
- * input root, right before the LCA child that contains the input. When no
- * pill exists the card goes directly before the input root instead. React
- * keeps writing into the moved node (the object reference never changes),
- * and the effect re-runs every render because subtree rebuilds can recreate
- * the node. Cleanup re-appends the node to its original slot so React's
- * unmount path never throws.
+ * Position: right above the message input, at the input's width. The input
+ * root is `data-testid="message-input-root"` inside this pane. Scoped per
+ * pane via ancestor climbing for split-view.
  */
-function useComposerInsertion(ref: { current: unknown }, active: boolean, uid: string) {
-  const originalSlot = useRef<{ parent: HTMLElement; next: Node | null } | null>(null);
 
-  // Orphan reaper: moving DOM nodes out from under React occasionally leaves
-  // dead copies behind (React re-creates a host node when an error interrupts
-  // its commit; the abandoned node renders stale state with dead handlers —
-  // clicking an orphan's buttons does nothing). Any goal card in this pane
-  // that is not our live node is such a corpse and gets removed. The card
-  // now renders unconditionally (hidden when inactive), which prevents the
-  // create-by-delete cycle from arising in the first place; the reaper is
-  // the safety net for navigation rebuilds and legacy copies.
-  const reap = (node: HTMLElement) => {
-    for (let ancestor: HTMLElement | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
-      if (ancestor.querySelector('[data-testid="plugin-chat-footer-items"]')) {
-        for (const orphan of Array.from(ancestor.querySelectorAll("[data-goal-card]"))) {
-          if (orphan instanceof HTMLElement && orphan !== node && orphan.getAttribute("data-goal-card") !== uid) {
-            orphan.remove();
-          }
-        }
-        return;
-      }
-    }
-  };
-
-  const reassert = () => {
-    const raw = ref.current as unknown;
-    const node = raw instanceof HTMLElement ? raw : null;
-    if (!node) {
-      return;
-    }
-    reap(node);
-    const host = insertionSlot(node);
-    if (!host) {
-      return;
-    }
-    if (node.parentNode === host.parent && node.nextSibling === host.before) {
-      return;
-    }
-    if (!originalSlot.current && node.parentElement && node.parentNode !== host.parent) {
-      originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
-    }
-    host.parent.insertBefore(node, host.before);
-  };
-
-  // The interval re-asserts insertion at 500ms: navigation away and back
-  // recreates the composer DOM without any React re-render, and this is the
-  // only mechanism that re-pins the card afterwards.
-  useEffect(() => {
-    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
-      return;
-    }
-    const interval = window.setInterval(reassert, 500);
-    reassert();
-    return () => window.clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, uid]);
-
-  // Activation edge: insert immediately (the interval alone would leave a
-  // 500ms flash), and restore the node to its original slot when pinning
-  // deactivates so the in-flow footer position works again.
-  useEffect(() => {
-    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
-      return;
-    }
-    reassert();
-    const raw = ref.current as unknown;
-    const node = raw instanceof HTMLElement ? raw : null;
-    return () => {
-      const slot = originalSlot.current;
-      if (slot && node && node.parentNode !== slot.parent) {
-        if (slot.next && slot.next.parentNode === slot.parent) {
-          slot.parent.insertBefore(node, slot.next);
-        } else {
-          slot.parent.appendChild(node);
-        }
-      }
-      originalSlot.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, uid]);
+interface FixedSlot {
+  left: number;
+  top: number;
+  width: number;
 }
 
-function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node | null } | null {
-  // Split-view safety: `document.querySelector` finds the FIRST composer in
-  // DOM order — agent A's — even when this footer renders in agent B's pane.
-  // The footer subtree lives inside its own agent's chat pane, so climb from
-  // the card node to the lowest ancestor containing a message-input-root and
-  // use that input; fall back to the document-wide query only when no
-  // ancestor has one (detached or unexpected host layout).
+function measureSlot(node: HTMLElement, cardHeight: number): FixedSlot | null {
+  // Split-view safety: use the message input inside THIS pane, not the first
+  // in document order.
   let input: Element | null = null;
   for (let ancestor: HTMLElement | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
     const scoped = ancestor.querySelector('[data-testid="message-input-root"]');
@@ -148,41 +65,62 @@ function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node |
   if (!(input instanceof HTMLElement)) {
     return null;
   }
-  // Structural criterion, not depth and not width-chains: wrapper depths and
-  // widths both vary with layout state (timeline rows share the responsive
-  // narrow width), which is how earlier versions leaked the card into the
-  // message stream. The composer column is instead the input root's LOWEST
-  // ancestor that is free of timeline rows ([data-history-row-id]).
-  const inputWidth = input.getBoundingClientRect().width;
-  if (inputWidth === 0) {
+  const rect = input.getBoundingClientRect();
+  if (rect.width === 0) {
     return null;
   }
-  // The composer column is the HIGHEST narrow (input-width), row-free
-  // ancestor. Stop climbing on either signal: a width jump means we left the
-  // composer's centered constraint for the full-width shell, and a timeline
-  // row means we hit the shared chat container — either way the card would
-  // land outside the composer.
-  let host: HTMLElement | null = null;
-  let cursor: HTMLElement | null = input.parentElement;
-  while (cursor && cursor !== document.body) {
-    if (cursor.querySelector("[data-history-row-id]")) {
-      break;
-    }
-    if (host && Math.abs(cursor.getBoundingClientRect().width - inputWidth) >= 2) {
-      break;
-    }
-    host = cursor;
-    cursor = cursor.parentElement;
-  }
-  if (!host) {
-    return null;
-  }
-  if (!host.contains(input)) {
-    return null;
-  }
-  return { parent: host, before: host.firstChild };
+  // The host's native rhythm: 10px above the input, matching the pill-to-input
+  // gap exactly, so with-card and no-card layouts share one spacing cadence.
+  return { left: rect.left, top: rect.top - cardHeight - 10, width: rect.width };
 }
 
+function useFixedPinning(
+  ref: { current: unknown },
+  active: boolean,
+): void {
+  useEffect(() => {
+    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    const apply = () => {
+      const raw = ref.current as unknown;
+      const node = raw instanceof HTMLElement ? raw : null;
+      if (!node) {
+        return;
+      }
+      const slot = measureSlot(node, node.getBoundingClientRect().height || 34);
+      if (!slot) {
+        return;
+      }
+      node.style.position = "fixed";
+      node.style.left = `${slot.left}px`;
+      node.style.top = `${slot.top}px`;
+      node.style.width = `${slot.width}px`;
+    };
+    const clear = () => {
+      const raw = ref.current as unknown;
+      const node = raw instanceof HTMLElement ? raw : null;
+      if (!node) {
+        return;
+      }
+      node.style.position = "";
+      node.style.left = "";
+      node.style.top = "";
+      node.style.width = "";
+    };
+    apply();
+    // Re-measure on viewport changes plus a slow cadence: sidebar toggles and
+    // pill appearance shift the input without a resize event. 500ms is cheap
+    // (four style writes) and bounded to this footer item's lifetime.
+    const interval = window.setInterval(apply, 500);
+    window.addEventListener("resize", apply);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("resize", apply);
+      clear();
+    };
+  }, [active]);
+}
 
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   useTranslation(goalText);
@@ -193,13 +131,11 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   const state = useAgentGoal(agentId);
   const [editing, setEditing] = useState(false);
   const cardRef = useRef<View>(null);
-  const uid = useRef(`goal-card-${agentId}`).current;
-
   const position = settings.status === "ready" ? settings.values.statusPosition : null;
   const pinned = position === "pinned" && Platform.OS === "web";
   const inFooter = position === "footer";
   const visible = Boolean(state.goal) && (pinned || inFooter) && settings.status === "ready";
-  useComposerInsertion(cardRef, visible && pinned, uid);
+  useFixedPinning(cardRef, visible && pinned);
 
   const cardStyle = {
     flexDirection: "row" as const,
@@ -220,10 +156,8 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   return (
     <View
       ref={cardRef}
-      {...({ dataSet: { goalCard: uid } } as Record<string, unknown>)}
       style={[
         { width: "100%" },
-        visible && pinned ? { marginBottom: -2 } : null,
         visible && inFooter ? { marginTop: 8 } : null,
         visible ? cardStyle : { display: "none" as const },
       ]}

@@ -113,7 +113,8 @@ export default function contribute(server: PluginServerContext) {
           "本条消息附带用户刚输入的新目标。请立即用 add_goal 工具，按用户消息原文设定目标，然后开始推进。",
         ].join("\n"),
         resourceType: "goal",
-      },
+        contextKind: "chat_history",
+      } as never,
     ];
     return {
       items: [
@@ -135,7 +136,8 @@ export default function contribute(server: PluginServerContext) {
               `progress: auto-continue ${goal.nudges}/${goal.maxNudges}`,
             ].join("\n"),
             resourceType: "goal",
-          };
+            contextKind: "chat_history",
+          } as never;
         }),
       ],
     };
