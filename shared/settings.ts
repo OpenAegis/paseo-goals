@@ -9,8 +9,23 @@ export const goalSettingsSchema = z.object({
    * - `inline`: legacy behavior — instructions appended to the message text after the verbatim line
    */
   instructionsDisplay: z.enum(["chip", "hidden", "inline"]).default("chip"),
-  /** Where per-agent goal status surfaces in the chat: footer card or composer pill. */
-  statusPosition: z.enum(["footer", "pill"]).default("footer"),
+  /**
+   * Where per-agent goal status surfaces in the chat. `pill` (default) anchors
+   * in the composer track — between the input and the pills — at every scroll
+   * position; `footer` renders at the tail of the scrolling transcript.
+   */
+  statusPosition: z.enum(["footer", "pill"]).default("pill"),
+  /**
+   * Hide the `/goal` command prefix in the kickoff bubble. true = args verbatim
+   * (no prefix); false = full `/goal <args>` text.
+   */
+  hideGoalPrefix: z.boolean().default(true),
+  /**
+   * How the "sent as goal" indicator shows: `badge` prepends a compact badge to
+   * the kickoff message itself (timeline transformer); `caption` renders the
+   * small caption line below the bubble.
+   */
+  sentIndicatorStyle: z.enum(["badge", "caption"]).default("badge"),
 });
 
 export const goalSettings = defineSettings({

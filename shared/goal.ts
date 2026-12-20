@@ -22,6 +22,8 @@ export const goalSchema = z.object({
   completedAt: z.string().optional(),
   blockedReason: z.string().optional(),
   pausedReason: z.string().optional(),
+  /** Exact text of the kickoff user message; the timeline transformer matches it for the badge indicator. */
+  kickoffText: z.string().optional(),
 });
 export type Goal = z.infer<typeof goalSchema>;
 

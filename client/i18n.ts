@@ -55,9 +55,20 @@ export const goalText = defineTranslations({
         inline: "Inline in message",
         statusPositionLabel: "Goal status position",
         statusPositionHint:
-          "Where the per-agent goal status appears: a footer card at the bottom of the chat, or a compact pill above the composer.",
+          "Pill anchors in the composer track at every scroll position; the footer card sits at the tail of the transcript, so it can sit high in a short chat.",
         positionFooter: "Chat footer card",
         positionPill: "Composer pill",
+        hideGoalPrefixLabel: "Hide /goal prefix",
+        hideGoalPrefixHint:
+          "On: the kickoff bubble shows only your arguments. Off: the full /goal <args> text.",
+        indicatorStyleLabel: "Sent-as-goal indicator",
+        indicatorStyleHint:
+          "Badge prepends a compact goal badge to the kickoff message itself; caption shows the small line below the bubble.",
+        indicatorBadge: "Badge on the message",
+        indicatorCaption: "Caption line",
+      },
+      badge: {
+        goal: "goal",
       },
       preview: {
         title: "Preview",
@@ -131,9 +142,20 @@ export const goalText = defineTranslations({
         inline: "内联在消息中",
         statusPositionLabel: "目标状态位置",
         statusPositionHint:
-          "每个代理的目标状态显示位置：对话底部的状态卡，或输入框上方的紧凑胶囊。",
+          "胶囊在任何滚动位置都锚定在输入框上方；底部卡片位于消息流末尾，聊天内容短时位置可能偏高。",
         positionFooter: "对话底部卡片",
         positionPill: "输入框胶囊",
+        hideGoalPrefixLabel: "隐藏 /goal 前缀",
+        hideGoalPrefixHint:
+          "开启：气泡只显示参数原文。关闭：显示完整 /goal <参数> 文本。",
+        indicatorStyleLabel: "目标发送指示样式",
+        indicatorStyleHint:
+          "徽标：在启动消息开头显示紧凑的目标徽标；小字：在气泡下方显示一行提示。",
+        indicatorBadge: "消息上的徽标",
+        indicatorCaption: "小字提示",
+      },
+      badge: {
+        goal: "目标",
       },
       preview: {
         title: "预览",

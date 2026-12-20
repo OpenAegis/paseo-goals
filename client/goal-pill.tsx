@@ -11,6 +11,8 @@ import { goalText } from "./i18n";
 import { useAgentGoal } from "./use-agent-goal";
 import { GoalStatusRow } from "./goal-status-row";
 import { STATUS_ICON } from "./goal-footer";
+import { useKickoffIndex } from "./kickoff-index";
+import { syncSettingsCache } from "./settings-cache";
 
 function GoalPopover({ agentId, theme }: PluginComposerPillPopoverProps) {
   const state = useAgentGoal(agentId);
@@ -41,6 +43,10 @@ function GoalPopover({ agentId, theme }: PluginComposerPillPopoverProps) {
 export function GoalPillItem({ agentId, openPopover }: PluginComposerPillItemProps) {
   const { t } = useTranslation(goalText);
   const settings = useSettings(goalSettings);
+  if (settings.status === "ready") {
+    syncSettingsCache(settings.values);
+  }
+  useKickoffIndex();
   const state = useAgentGoal(agentId);
 
   if (!agentId) {
@@ -54,10 +60,12 @@ export function GoalPillItem({ agentId, openPopover }: PluginComposerPillItemPro
     return null;
   }
 
+  const objective =
+    goal.objective.length > 32 ? `${goal.objective.slice(0, 32)}…` : goal.objective;
   return (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}
-      label={`${goal.nudges}/${goal.maxNudges}`}
+      label={`${objective} · ${goal.nudges}/${goal.maxNudges}`}
       title={`${t(`status.${goal.status}`)} · ${goal.objective}`}
       onPress={() => openPopover(GoalPopover)}
     />

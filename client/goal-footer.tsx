@@ -7,6 +7,8 @@ import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
 import { useAgentGoal } from "./use-agent-goal";
 import { GoalStatusRow } from "./goal-status-row";
+import { useKickoffIndex } from "./kickoff-index";
+import { syncSettingsCache } from "./settings-cache";
 
 export const STATUS_ICON: Record<GoalStatus, string> = {
   active: "Target",
@@ -18,6 +20,10 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   useTranslation(goalText);
   const settings = useSettings(goalSettings);
+  if (settings.status === "ready") {
+    syncSettingsCache(settings.values);
+  }
+  useKickoffIndex();
   const state = useAgentGoal(agentId);
   const [editing, setEditing] = useState(false);
 

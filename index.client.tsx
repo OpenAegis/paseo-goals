@@ -21,7 +21,11 @@ import { GoalScreen } from "./client/goal-screen";
 import { GoalFooter } from "./client/goal-footer";
 import { GoalPillItem } from "./client/goal-pill";
 import { GoalSettingsScreen } from "./client/goal-settings-screen";
+import { KickoffMessage } from "./client/kickoff-message";
+import { useKickoffIndex, lookupKickoff } from "./client/kickoff-index";
+import { settingsSnapshot } from "./client/settings-cache";
 import { goalText } from "./client/i18n";
+import { z } from "zod";
 
 const SCREEN_ID = "goal-command";
 
@@ -43,7 +47,9 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
           agentTitle,
           objective: command.objective,
           maxNudges: command.maxNudges,
-          sourceText: context.args.trim(),
+          sourceText: settingsSnapshot().hideGoalPrefix
+            ? context.args.trim()
+            : `/goal ${context.args.trim()}`,
         });
         return;
       case "schedule":
@@ -131,6 +137,36 @@ export default function contribute(client: PluginClientContext) {
     id: "goal-status-pill",
     title: goalText.message("command.sidebarLabel"),
     Component: GoalPillItem,
+  });
+
+  client.addTimelineTransformer({
+    id: "goal-kickoff-badge",
+    query: { itemType: "user_message" },
+    transform({ item }) {
+      if (settingsSnapshot().sentIndicatorStyle !== "badge") {
+        return undefined;
+      }
+      if (!lookupKickoff(item.text)) {
+        return undefined;
+      }
+      return {
+        items: [
+          {
+            type: "plugin",
+            kind: "goal-kickoff",
+            version: 1,
+            data: { text: item.text },
+          },
+        ],
+      };
+    },
+  });
+
+  client.addTimelineRenderer({
+    kind: "goal-kickoff",
+    version: 1,
+    schema: z.object({ text: z.string() }),
+    Component: KickoffMessage,
   });
 
   client.addCommandCenterItem({

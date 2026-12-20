@@ -142,6 +142,7 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     nudges: 0,
     maxNudges: input.maxNudges ?? DEFAULT_MAX_NUDGES,
     consecutiveFailures: 0,
+    kickoffText: input.sourceText,
   };
   await putGoal(goal);
   await appendGoalItem(paseo, goal.agentId, {
