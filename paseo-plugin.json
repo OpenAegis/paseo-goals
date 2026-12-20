@@ -1,0 +1,8 @@
+{
+  "id": "goal-command",
+  "name": "Goal command",
+  "description": "Registers /goal <objective> in the composer: queues the objective as a prompt to the current agent.",
+  "requirements": {
+    "paseo": ">=0.22.1"
+  }
+}
