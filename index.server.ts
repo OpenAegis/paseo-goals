@@ -157,7 +157,9 @@ export default function contribute(server: PluginServerContext) {
               `Goal for agent ${agent} (${goal.agentId}):`,
               `objective: ${goal.objective}`,
               `status: ${goal.status}`,
-              `progress: auto-continue ${goal.nudges}/${goal.maxNudges}`,
+              // 0 means unlimited — the subtitle already renders ∞, the
+              // machine payload must not contradict it with a literal /0.
+              `progress: auto-continue ${goal.nudges}/${goal.maxNudges === 0 ? "∞" : goal.maxNudges}`,
             ].join("\n"),
             resourceType: "goal",
             contextKind: "chat_history",
