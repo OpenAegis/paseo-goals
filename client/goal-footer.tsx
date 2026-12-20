@@ -133,6 +133,45 @@ function useBodyReparent(ref: { current: unknown }, active: boolean) {
   });
 }
 
+/**
+ * The pinned card is `position: fixed` — it occupies no layout space, so
+ * whatever it floats over gets covered. Browser measurement showed the card
+ * (bottom 662) covering the input's first text line (starts 653). The only
+ * way to sit "between pill track and input" without covering anything is to
+ * push the input down: inject `marginTop` on the input root equal to the
+ * card's height plus a small gap. The pill track is a separate row above the
+ * input, so it stays put while the input (and everything below it) shifts
+ * down, opening a real gap the card floats in. Re-applied on an interval
+ * because host re-renders can reset inline styles; restored on cleanup.
+ */
+function useInputDisplacement(ref: { current: unknown }, active: boolean) {
+  useEffect(() => {
+    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    const input = document.querySelector('[data-testid="message-input-root"]');
+    if (!(input instanceof HTMLElement)) {
+      return;
+    }
+    const apply = () => {
+      const raw = ref.current as unknown;
+      const node = raw instanceof HTMLElement ? raw : null;
+      const height = node ? node.getBoundingClientRect().height : 0;
+      const needed = height > 0 ? Math.ceil(height) + 6 : 0;
+      const current = parseFloat(input.style.marginTop || "0") || 0;
+      if (needed > 0 && Math.abs(current - needed) > 1) {
+        input.style.marginTop = `${needed}px`;
+      }
+    };
+    apply();
+    const interval = window.setInterval(apply, 1000);
+    return () => {
+      window.clearInterval(interval);
+      input.style.marginTop = "";
+    };
+  });
+}
+
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   useTranslation(goalText);
   const settings = useSettings(goalSettings);
@@ -145,6 +184,7 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   const cardRef = useRef<View>(null);
   const pinnedActive = settings.status === "ready" && settings.values.statusPosition === "pinned" && Platform.OS === "web";
   useBodyReparent(cardRef, pinnedActive);
+  useInputDisplacement(cardRef, pinnedActive && Boolean(state.goal));
 
   if (settings.status !== "ready") {
     return null;
