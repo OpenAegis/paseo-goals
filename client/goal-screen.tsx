@@ -1,5 +1,5 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
-import { useRpc, useTranslation } from "@getpaseo/plugin/client";
+import { useRpc, useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -10,6 +10,7 @@ import {
   goalResumeRpc,
   type Goal,
 } from "../shared/goal";
+import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
 import { formatNudgeCounter } from "./nudge-counter";
 
@@ -127,6 +128,8 @@ interface GoalRowProps {
 
 function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: GoalRowProps) {
   const { t } = useTranslation(goalText);
+  const settings = useSettings(goalSettings);
+  const counterStyle = settings.status === "ready" ? settings.values.counterStyle : "fraction";
   const agentTitle = goal.agentTitle ?? goal.agentId.slice(0, 8);
   const statusColor =
     goal.status === "active"
@@ -180,7 +183,12 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
       </Text>
 
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-        {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges, "fraction") ?? "" })}
+        {(() => {
+          // Honor counterStyle like every other surface; hidden removes the
+          // counter segment entirely instead of printing an empty label.
+          const counter = formatNudgeCounter(goal.nudges, goal.maxNudges, counterStyle);
+          return counter !== null ? t("common.autoContinue", { value: counter }) : "";
+        })()}
         {goal.status === "blocked" && goal.blockedReason ? ` · ${goal.blockedReason}` : ""}
         {goal.status === "paused" && goal.pausedReason ? ` · ${goal.pausedReason}` : ""}
       </Text>
