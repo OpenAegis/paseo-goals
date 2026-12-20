@@ -18,7 +18,7 @@ export interface AgentGoalState {
   pause(): void;
   resume(): void;
   clear(): void;
-  edit(objective: string): Promise<boolean>;
+  edit(objective: string, maxNudges?: number): Promise<boolean>;
 }
 
 /** Live goal for one agent, plus lifecycle actions. Refreshes after every action. */
@@ -76,10 +76,10 @@ export function useAgentGoal(agentId: string): AgentGoalState {
     pause: () => run(pauseRpc),
     resume: () => run(resumeRpc),
     clear: () => run(clearRpc),
-    edit: async (objective: string) => {
+    edit: async (objective: string, maxNudges?: number) => {
       setBusy(true);
       try {
-        await updateRpc({ agentId, objective });
+        await updateRpc({ agentId, objective, ...(maxNudges !== undefined ? { maxNudges } : {}) });
         const result = await listRef.current({});
         setGoal(result.goals.find((entry) => entry.agentId === agentId) ?? null);
         return true;

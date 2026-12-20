@@ -43,7 +43,7 @@ export interface GoalStatusRowProps {
   onPause(): void;
   onResume(): void;
   onClear(): void;
-  onEditSave(objective: string): Promise<boolean>;
+  onEditSave(objective: string, maxNudges?: number): Promise<boolean>;
   /** Popovers are roomier; default false renders the tight single-line footer density. */
   spacious?: boolean;
 }
@@ -68,15 +68,20 @@ export function GoalStatusRow({
 }: GoalStatusRowProps) {
   const { t } = useTranslation(goalText);
   const [draft, setDraft] = useState(goal.objective);
+  const [limitDraft, setLimitDraft] = useState(goal.maxNudges === 0 ? "" : String(goal.maxNudges));
   const fs = theme.fontSize?.content ?? 12;
   const statusColor = statusColorOf(goal, theme);
 
+  const limitText = limitDraft.trim();
+  const limitValid = limitText === "" || /^\d+$/.test(limitText);
+  const parsedLimit = limitText === "" ? 0 : limitValid ? Number(limitText) : undefined;
+
   const save = async () => {
     const objective = draft.trim();
-    if (!objective) {
+    if (!objective || parsedLimit === undefined) {
       return;
     }
-    if (await onEditSave(objective)) {
+    if (await onEditSave(objective, parsedLimit)) {
       onEditDone();
     }
   };
@@ -127,12 +132,33 @@ export function GoalStatusRow({
             backgroundColor: theme.colors.surface0,
           }}
         />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2 }}>{t("edit.limitLabel")}</Text>
+          <TextInput
+            value={limitDraft}
+            onChangeText={setLimitDraft}
+            keyboardType="number-pad"
+            placeholder="∞"
+            style={{
+              width: 56,
+              color: theme.colors.foreground,
+              fontSize: fs,
+              borderWidth: 1,
+              borderColor: limitValid ? theme.colors.border : theme.colors.statusDanger,
+              borderRadius: 6,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              backgroundColor: theme.colors.surface0,
+            }}
+          />
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2 }}>{t("edit.limitHint")}</Text>
+        </View>
         <View style={{ flexDirection: "row", gap: 6 }}>
           <IconButton
             icon="Check"
             label={t("buttons.save")}
             theme={theme}
-            disabled={busy || draft.trim().length === 0}
+            disabled={busy || draft.trim().length === 0 || !limitValid}
             onPress={() => void save()}
           />
           <IconButton

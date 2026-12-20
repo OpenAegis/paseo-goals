@@ -96,6 +96,8 @@ export const goalUpdateRpc = defineRpc({
   input: z.object({
     agentId: z.string(),
     objective: z.string().min(1),
+    /** Optional new auto-continue limit; 0 = unlimited. */
+    maxNudges: z.number().int().min(0).optional(),
   }),
   output: goalResultSchema,
 });

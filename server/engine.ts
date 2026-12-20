@@ -258,7 +258,12 @@ export async function listAllGoals(): Promise<Goal[]> {
   return listGoals();
 }
 
-export async function updateGoal(paseo: Paseo, agentId: string, rawObjective: string): Promise<Goal | null> {
+export async function updateGoal(
+  paseo: Paseo,
+  agentId: string,
+  rawObjective: string,
+  rawMaxNudges?: number,
+): Promise<Goal | null> {
   const objective = rawObjective.trim().slice(0, OBJECTIVE_LIMIT);
   if (objective.length === 0) {
     await appendGoalItem(paseo, agentId, {
@@ -275,15 +280,31 @@ export async function updateGoal(paseo: Paseo, agentId: string, rawObjective: st
     });
     return null;
   }
-  if (objective === goal.objective) {
+  const maxNudges =
+    rawMaxNudges !== undefined && Number.isInteger(rawMaxNudges) && rawMaxNudges >= 0
+      ? rawMaxNudges
+      : goal.maxNudges;
+  if (objective === goal.objective && maxNudges === goal.maxNudges) {
     return goal;
   }
-  const updated: Goal = { ...goal, objective, updatedAt: new Date().toISOString() };
+  const updated: Goal = { ...goal, objective, maxNudges, updatedAt: new Date().toISOString() };
   await putGoal(updated);
+  const changes: string[] = [];
+  if (objective !== goal.objective) {
+    changes.push("目标已更新 · objective updated");
+  }
+  if (maxNudges !== goal.maxNudges) {
+    changes.push(
+      maxNudges === 0
+        ? `上限改为无限 · limit set to unlimited`
+        : `上限改为 ${maxNudges} · limit set to ${maxNudges}`,
+    );
+  }
   await appendGoalItem(paseo, agentId, {
     phase: "edited",
     objective,
-    reason: "目标已更新 · objective updated",
+    maxNudges,
+    reason: changes.join("；"),
   });
   console.log(`${LOG_PREFIX} goal edited agent=${agentId}`);
   return updated;
