@@ -6,10 +6,12 @@ import type { GoalItemData, GoalItemPhase, GoalStatus } from "../shared/goal";
 interface PhaseMeta {
   label: string;
   tone: "accent" | "success" | "warning" | "danger" | "muted";
+  /** Render as a one-line caption under the message instead of a card. */
+  caption?: string;
 }
 
 const PHASE_META: Record<GoalItemPhase, PhaseMeta> = {
-  set: { label: "Goal set · 目标已设置", tone: "accent" },
+  set: { label: "Goal set · 目标已设置", tone: "accent", caption: "🎯 已作为目标发送 · Sent as goal" },
   status: { label: "Goal status · 目标状态", tone: "accent" },
   nudge: { label: "Auto-continue · 自动续跑", tone: "warning" },
   complete: { label: "Goal complete · 目标已完成", tone: "success" },
@@ -19,7 +21,7 @@ const PHASE_META: Record<GoalItemPhase, PhaseMeta> = {
   cleared: { label: "Goal cleared · 目标已清除", tone: "muted" },
   failed: { label: "Turn failed · 轮次失败", tone: "danger" },
   limit: { label: "Limit reached · 已达上限", tone: "danger" },
-  scheduled: { label: "Scheduled · 已创建定时", tone: "accent" },
+  scheduled: { label: "Scheduled · 已创建定时", tone: "accent", caption: "⏱ 已创建定时目标 · Scheduled goal created" },
   notice: { label: "Notice · 提示", tone: "muted" },
 };
 
@@ -65,6 +67,21 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
         counter: { color: theme.colors.foregroundMuted, fontSize: 11 },
         objective: { color: theme.colors.foreground, fontSize: 13, lineHeight: 18 },
         detail: { color: theme.colors.foregroundMuted, fontSize: 12, lineHeight: 16 },
+        captionRow: {
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          paddingHorizontal: 4,
+          paddingVertical: 2,
+        },
+        captionDot: {
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: tone,
+        },
+        captionText: { color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15 },
+        captionObjective: { color: theme.colors.foreground, fontSize: 11, lineHeight: 15 },
       }),
     [theme, tone],
   );
@@ -75,6 +92,20 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
       : data.phase === "limit" && typeof data.maxNudges === "number"
         ? `${data.maxNudges}/${data.maxNudges}`
         : null;
+
+  if (meta.caption) {
+    const objective =
+      data.objective && data.objective.length > 80
+        ? `${data.objective.slice(0, 80)}…`
+        : data.objective;
+    return (
+      <View style={styles.captionRow}>
+        <View style={styles.captionDot} />
+        <Text style={styles.captionText}>{meta.caption}</Text>
+        {objective ? <Text style={styles.captionObjective} numberOfLines={1}>· {objective}</Text> : null}
+      </View>
+    );
+  }
 
   const detailParts: string[] = [];
   if (data.status) {
