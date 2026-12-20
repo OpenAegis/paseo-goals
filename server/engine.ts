@@ -64,7 +64,7 @@ async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?
  */
 async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText: string): Promise<boolean> {
   const instructions = buildGoalInstructions(goal);
-  const messageId = `goal-kickoff:${agentId}`;
+  const messageId = `goal-kickoff:${agentId}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   try {
     await paseo.agents.ref(agentId).send(sourceText, {
       activeTurnBehavior: "steer",
@@ -248,7 +248,7 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     maxNudges: updated.maxNudges,
   });
   await sendToAgent(paseo, agentId, buildContinueMessage(updated, updated.nudges), {
-    messageId: `goal-nudge:${agentId}:${updated.nudges}`,
+    messageId: `goal-nudge:${agentId}:${updated.nudges}:${Math.random().toString(36).slice(2, 8)}`,
   });
   console.log(`${LOG_PREFIX} goal resumed agent=${agentId}`);
   return updated;
@@ -519,7 +519,7 @@ export async function handleTurnEnded(
     maxNudges: nudged.maxNudges,
   });
   const sent = await sendToAgent(paseo, agentId, buildContinueMessage(nudged, nudged.nudges), {
-    messageId: `goal-nudge:${agentId}:${nudged.nudges}`,
+    messageId: `goal-nudge:${agentId}:${nudged.nudges}:${Math.random().toString(36).slice(2, 8)}`,
   });
   if (!sent) {
     const paused: Goal = { ...nudged, status: "paused", pausedReason: "auto-continue send failed" };

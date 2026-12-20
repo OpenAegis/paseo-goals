@@ -164,7 +164,7 @@ export default function contribute(client: PluginClientContext) {
               type: "plugin",
               kind: "goal-kickoff",
               version: 1,
-              data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length) },
+              data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length).split(":")[0] ?? "" },
             },
           ],
         };
@@ -173,7 +173,7 @@ export default function contribute(client: PluginClientContext) {
       // timeline. The agent still receives the full instruction text; only
       // the chat display is dropped. Two matches: the tagged messageId, and
       // a content fallback for history written before tagging existed.
-      if (/^goal-nudge:[^:]+:\d+$/.test(messageId) || isContinueMessageText(item.text)) {
+      if (/^goal-nudge:[^:]+:\d+(:[a-z0-9]+)?$/.test(messageId) || isContinueMessageText(item.text)) {
         return { items: [] };
       }
       return undefined;
