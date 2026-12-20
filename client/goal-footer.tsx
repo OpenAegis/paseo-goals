@@ -143,9 +143,9 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   };
 
   // The card NEVER unmounts while the footer item lives: hiding with

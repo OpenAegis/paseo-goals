@@ -180,30 +180,35 @@ export function GoalStatusRow({
 
   const resumable = goal.status === "paused" || goal.status === "completed" || goal.status === "blocked";
 
+  // Two-line list-card layout (mirrors the plugin/settings list cards):
+  // line 1 is the objective at content size in the foreground color — the
+  // card's subject; line 2 is the meta row in muted small print: colored
+  // status glyph + label, the nudge counter, and the actions right-aligned.
   return (
-    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap }}>
-      {statusPart}
+    <View style={{ flex: 1, gap: 4 }}>
       <Text
         style={{
-          flex: 1,
-          flexShrink: 1,
           color: theme.colors.foreground,
-          fontSize: fs,
-          lineHeight: fs + 4,
+          fontSize: fs + 1,
+          lineHeight: fs + 5,
         }}
-        numberOfLines={1}
+        numberOfLines={2}
       >
         {goal.objective}
       </Text>
-      {counterPart}
-      {goal.status === "active" ? (
-        <IconButton icon="Pause" label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} showLabel={buttonLabels} />
-      ) : null}
-      {resumable ? (
-        <IconButton icon="Play" label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} showLabel={buttonLabels} />
-      ) : null}
-      <IconButton icon="Pencil" label={t("buttons.edit")} theme={theme} disabled={busy} onPress={onEditStart} showLabel={buttonLabels} />
-      <IconButton icon="Trash2" label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} showLabel={buttonLabels} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap }}>
+        {statusPart}
+        {counterPart}
+        <View style={{ flex: 1 }} />
+        {goal.status === "active" ? (
+          <IconButton icon="Pause" label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} showLabel={buttonLabels} />
+        ) : null}
+        {resumable ? (
+          <IconButton icon="Play" label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} showLabel={buttonLabels} />
+        ) : null}
+        <IconButton icon="Pencil" label={t("buttons.edit")} theme={theme} disabled={busy} onPress={onEditStart} showLabel={buttonLabels} />
+        <IconButton icon="Trash2" label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} showLabel={buttonLabels} />
+      </View>
     </View>
   );
 }
