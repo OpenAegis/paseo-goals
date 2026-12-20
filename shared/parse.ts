@@ -114,6 +114,14 @@ export function parseGoalCommand(raw: string): GoalCommand {
     if (spec.every && spec.cron) {
       throw new Error("Use either --every or --cron, not both.");
     }
+    // Fail at parse time, not after send: the CLI rejects garbage cadences,
+    // but the user only sees that error after the message is already posted.
+    if (spec.every && !/^\d+[smhd]$/.test(spec.every as string)) {
+      throw new Error("--every needs a duration like 30m, 2h, 1d, 45s");
+    }
+    if (spec.cron && (spec.cron as string).trim().split(/\s+/).length !== 5) {
+      throw new Error('--cron needs a 5-field expression, e.g. "0 9 * * *"');
+    }
     if (maxNudges !== undefined) {
       throw new Error("--max does not apply to scheduled goals (each run starts a fresh goal).");
     }

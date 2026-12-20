@@ -89,3 +89,20 @@ test("objective starting with 'set' is NOT hijacked", () => {
     expect(cmd.objective).toBe("set up the deployment pipeline");
   }
 });
+
+test("garbage --every rejected at parse time", () => {
+  expect(() => parseGoalCommand("--every xyz123 test objective")).toThrow(/duration/);
+});
+
+test("valid --every durations pass", () => {
+  for (const dur of ["30m", "2h", "1d", "45s"]) {
+    const cmd = parseGoalCommand(`--every ${dur} recurring objective`);
+    expect(cmd.action).toBe("schedule");
+  }
+});
+
+test("malformed --cron rejected at parse time", () => {
+  expect(() => parseGoalCommand('--cron "0 9 *" test')).toThrow(/5-field/);
+  const ok = parseGoalCommand('--cron "0 9 * * *" test');
+  expect(ok.action).toBe("schedule");
+});
