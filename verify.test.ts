@@ -80,3 +80,12 @@ test("truly quoted marker inside complete span still does not complete", () => {
   const out = "the docs say `<goal-complete/>` ends it\n";
   expect(scanGoalMarkers(out)).toBeNull();
 });
+
+test("objective starting with 'set' is NOT hijacked", () => {
+  // Regression: "/goal set up the deployment" must keep its verb.
+  const cmd = parseGoalCommand("set up the deployment pipeline");
+  expect(cmd.action).toBe("set");
+  if (cmd.action === "set") {
+    expect(cmd.objective).toBe("set up the deployment pipeline");
+  }
+});

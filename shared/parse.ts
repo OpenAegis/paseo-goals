@@ -120,11 +120,9 @@ export function parseGoalCommand(raw: string): GoalCommand {
     return { action: "schedule", spec: spec as ScheduleSpec, objective: text };
   }
 
-  // `set <objective>` prefix is accepted for parity with goal-mode.
-  const setMatch = /^set\s+([\s\S]+)$/i.exec(text);
-  const objective = setMatch ? setMatch[1].trim() : text;
-  if (!objective) {
-    throw new Error("Usage: /goal <objective> · /goal status|pause|resume|clear · /goal --every 30m <objective>");
-  }
-  return { action: "set", objective, maxNudges };
+  // No `set` prefix stripping: "/goal set up the deployment" is natural
+  // English for an objective, and hijacking the leading verb corrupts it
+  // into "up the deployment". Everything after /goal IS the objective.
+  // (text is non-empty here — the empty case returned `status` above.)
+  return { action: "set", objective: text, maxNudges };
 }
