@@ -86,15 +86,25 @@ function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node |
   if (!(input instanceof HTMLElement)) {
     return null;
   }
-  // Insert directly before the input root inside its narrow wrapper: the
-  // wrapper chain carries the composer's responsive width constraint (820px
-  // on desktop, shrinking with the viewport), so the card inherits exactly
-  // the input's width and alignment at every screen size. Going higher up
-  // the tree lands in the full-width column (1045px) instead. The pill track
-  // lives outside this subtree right above it, so the visual order becomes
-  // track → card → input as required.
-  const parent = input.parentElement;
-  return parent ? { parent, before: input } : null;
+  // Measured host anatomy (see commit history): the composer column holds
+  // [queued-messages wrapper, input wrapper chain] as siblings, all sharing
+  // the responsive narrow width. The card must precede the queued rows, so
+  // Host column: the highest ancestor of the input that still carries the
+  // narrow composer width (its own parent is the full-width page column).
+  // Queued-message rows are that column's first children when present, so
+  // inserting before its firstChild puts the card above them in both the
+  // queued and the idle case.
+  const inputWidth = (input as HTMLElement).getBoundingClientRect().width;
+  let host: HTMLElement | null = null;
+  let cursor = (input as HTMLElement).parentElement;
+  while (cursor && Math.abs(cursor.getBoundingClientRect().width - inputWidth) < 2) {
+    host = cursor;
+    cursor = cursor.parentElement;
+  }
+  if (!host) {
+    return null;
+  }
+  return { parent: host, before: host.firstChild };
 }
 
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
