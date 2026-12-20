@@ -20,7 +20,6 @@ import { GoalScreen } from "./client/goal-screen";
 import { GoalFooter } from "./client/goal-footer";
 import { GoalPillItem } from "./client/goal-pill";
 import { GoalSettingsScreen } from "./client/goal-settings-screen";
-import { KickoffMessage } from "./client/kickoff-message";
 import { goalText } from "./client/i18n";
 import { z } from "zod";
 
@@ -155,32 +154,14 @@ export default function contribute(client: PluginClientContext) {
   });
 
   client.addTimelineTransformer({
-    id: "goal-kickoff-badge",
+    id: "goal-nudge-erasure",
     query: { itemType: "user_message" },
     transform({ item }) {
       const messageId = item.messageId ?? "";
-      if (messageId.startsWith("goal-kickoff:")) {
-        // The agentId is the 36-char UUID right after the prefix. Anything
-        // that doesn't fit that shape is left untouched instead of producing
-        // a badge with a garbage (or empty) agentId.
-        const kickoffMatch = messageId.match(/^goal-kickoff:([0-9a-f-]{36}):/);
-        if (!kickoffMatch) {
-          return undefined;
-        }
-        const result = {
-          items: [
-            {
-              type: "plugin" as const,
-              kind: "goal-kickoff",
-              version: 1,
-              // Strip the 🎯 display prefix the server prepends — the badge
-              // rendering is the prefix's replacement, so it must not double.
-              data: { text: item.text.replace(/^🎯\s+/, ""), agentId: kickoffMatch[1] },
-            },
-          ],
-        };
-        return result;
-      }
+      // The kickoff user message is NEVER transformed: replacing it would
+      // sacrifice the native bubble (transforms can only emit plugin items,
+      // never augment the native row). The 🎯 prefix the server prepends is
+      // the goal marker inside the native bubble — exactly where it belongs.
       // Auto-continue messages are noise: remove them entirely from the
       // timeline. The agent still receives the full instruction text; only
       // the chat display is dropped. Two matches: the tagged messageId, and
@@ -190,13 +171,6 @@ export default function contribute(client: PluginClientContext) {
       }
       return undefined;
     },
-  });
-
-  client.addTimelineRenderer({
-    kind: "goal-kickoff",
-    version: 1,
-    schema: z.object({ text: z.string(), agentId: z.string() }),
-    Component: KickoffMessage,
   });
 
   client.addCommandCenterItem({

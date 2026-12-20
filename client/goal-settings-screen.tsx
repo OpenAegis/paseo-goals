@@ -67,17 +67,6 @@ export function GoalSettingsScreen({ theme }: PluginSurfaceProps) {
                 );
               }}
             />
-            <SettingsSwitch
-              label={t("settings.hideGoalPrefixLabel")}
-              hint={t("settings.hideGoalPrefixHint")}
-              value={settings.values.hideGoalPrefix}
-              onValueChange={(value) => {
-                void settings.save(
-                  { ...settings.values, hideGoalPrefix: value },
-                  settings["revision"],
-                );
-              }}
-            />
             <SettingsSelect
               label={t("settings.counterStyleLabel")}
               hint={t("settings.counterStyleHint")}
@@ -144,21 +133,6 @@ export function GoalSettingsScreen({ theme }: PluginSurfaceProps) {
                 }
                 void settings.save(
                   { ...settings.values, defaultMaxNudges: trimmed === "" ? 0 : Number(trimmed) },
-                  settings["revision"],
-                );
-              }}
-            />
-            <SettingsSelect
-              label={t("settings.indicatorStyleLabel")}
-              hint={t("settings.indicatorStyleHint")}
-              value={settings.values.sentIndicatorStyle}
-              options={[
-                { label: t("settings.indicatorBadge"), value: "badge" },
-                { label: t("settings.indicatorCaption"), value: "caption" },
-              ]}
-              onValueChange={(value) => {
-                void settings.save(
-                  { ...settings.values, sentIndicatorStyle: value },
                   settings["revision"],
                 );
               }}

@@ -11,8 +11,6 @@ import type { GoalSettings } from "../shared/settings";
 let current: GoalSettings = {
   instructionsDisplay: "chip",
   statusPosition: "pill",
-  hideGoalPrefix: true,
-  sentIndicatorStyle: "badge",
   language: "auto",
   counterStyle: "fraction",
   showStatusText: true,
@@ -20,12 +18,6 @@ let current: GoalSettings = {
   buttonLabels: false,
   defaultMaxNudges: 0,
 };
-
-/**
- * `hideGoalPrefix` is display-layer only: the stored kickoff text always
- * includes `/goal`, so the transformer strips or keeps it per the live
- * setting. Kept here for the transformer's synchronous read.
- */
 
 export function syncSettingsCache(values: GoalSettings): void {
   current = values;

@@ -33,7 +33,6 @@ export const goalText = defineTranslations({
         notice: { label: "Notice" },
       },
       captions: {
-        sentAsGoal: "🎯 Sent as goal",
         scheduledGoalCreated: "⏱ Scheduled goal created",
       },
       attachment: {
@@ -68,13 +67,6 @@ export const goalText = defineTranslations({
         positionFooter: "Chat footer card",
         positionPill: "Composer pill",
         positionPinned: "Pinned below pill track",
-        hideGoalPrefixLabel: "Hide /goal prefix",
-        hideGoalPrefixHint:
-          "On: the kickoff bubble shows only your arguments. Off: the full /goal <args> text.",
-        indicatorStyleLabel: "Sent-as-goal indicator",
-        indicatorStyleHint:
-          "Badge prepends a compact goal badge to the kickoff message itself; caption shows the small line below the bubble.",
-        indicatorBadge: "Badge on the message",
         counterStyleLabel: "Nudge counter",
         counterStyleHint: "How the auto-continue counter renders on the status card",
         counterFraction: "n/total",
@@ -91,13 +83,6 @@ export const goalText = defineTranslations({
         buttonLabelsHint: "Show text labels next to action icons",
         defaultMaxNudgesLabel: "Default continue limit",
         defaultMaxNudgesHint: "Auto-continue limit for new goals; 0 or empty = unlimited",
-        indicatorCaption: "Caption line",
-      },
-      badge: {
-        goal: "goal",
-      },
-      kickoff: {
-        chipCaption: "carries goal instructions · auto-continue limit {{value}}",
       },
       edit: {
         limitLabel: "Limit",
@@ -160,7 +145,6 @@ export const goalText = defineTranslations({
         notice: { label: "提示" },
       },
       captions: {
-        sentAsGoal: "🎯 已作为目标发送",
         scheduledGoalCreated: "⏱ 已创建定时目标",
       },
       attachment: {
@@ -195,13 +179,6 @@ export const goalText = defineTranslations({
         positionFooter: "对话底部卡片",
         positionPill: "输入框胶囊",
         positionPinned: "固定在胶囊轨下方",
-        hideGoalPrefixLabel: "隐藏 /goal 前缀",
-        hideGoalPrefixHint:
-          "开启：气泡只显示参数原文。关闭：显示完整 /goal <参数> 文本。",
-        indicatorStyleLabel: "目标发送指示样式",
-        indicatorStyleHint:
-          "徽标：在启动消息开头显示紧凑的目标徽标；小字：在气泡下方显示一行提示。",
-        indicatorBadge: "消息上的徽标",
         counterStyleLabel: "续跑计数样式",
         counterStyleHint: "状态卡上自动续跑计数的显示方式",
         counterFraction: "n/总数",
@@ -218,13 +195,8 @@ export const goalText = defineTranslations({
         buttonLabelsHint: "在操作图标旁显示文字标签",
         defaultMaxNudgesLabel: "默认续跑上限",
         defaultMaxNudgesHint: "新目标的自动续跑上限；0 或留空 = 无限",
-        indicatorCaption: "小字提示",
-      },
-      badge: {
-        goal: "目标",
       },
       kickoff: {
-        chipCaption: "已附带目标指令 · 自动续跑上限 {{value}}",
       },
       edit: {
         limitLabel: "上限",

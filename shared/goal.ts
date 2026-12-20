@@ -67,7 +67,7 @@ export const goalSetRpc = defineRpc({
     agentTitle: z.string().optional(),
     objective: z.string(),
     maxNudges: z.number().int().min(0).optional(),
-    /** The user's verbatim input including the `/goal` prefix; `hideGoalPrefix` is display-layer only. */
+    /** The user's verbatim input including the `/goal` prefix — stored and rendered as-is in the native bubble. */
     sourceText: z.string().min(1),
   }),
   output: goalResultSchema,
