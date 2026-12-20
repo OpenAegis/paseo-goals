@@ -43,28 +43,6 @@ function isContinueMessageText(text: string): boolean {
   return CONTINUE_PATTERNS.some((pattern) => pattern.test(text));
 }
 
-/**
- * Display-only removal of attachment context the host inlines into user
- * messages. Returns the text unchanged when no payload is present. The user
- * message keeps exactly what the user typed; everything the attachment added
- * is machine-readable noise in a chat bubble.
- */
-export function stripGoalAttachmentText(text: string): string {
-  let out = text;
-  // New-goal attachment: the block starts with the [goal-command] marker and
-  // runs to the end of its bilingual instruction lines.
-  out = out.replace(
-    /\n?\[goal-command\] This message carries a NEW GOAL[^\n]*\nCall your add_goal tool[^\n]*\n本条消息附带[^\n]*\n?/,
-    "\n",
-  );
-  // Goal-reference attachment: four machine lines.
-  out = out.replace(
-    /\n?Goal for agent [^\n]*\nobjective: [^\n]*\nstatus: [^\n]*\nprogress: auto-continue [^\n]*\n?/,
-    "\n",
-  );
-  return out.replace(/\n{3,}/g, "\n\n").trim();
-}
-
 async function submitGoalCommand(context: PluginAgentCommandContext & { args: string }) {
   const agentId = context.agent.id;
   const agentTitle = context.agent.title ?? undefined;

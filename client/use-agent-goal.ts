@@ -37,6 +37,8 @@ interface GoalCacheEntry {
   subscribers: Set<(goal: Goal | null | undefined) => void>;
   timer: ReturnType<typeof setInterval> | null;
   list: ListFn | null;
+  /** Monotonic per response; publications older than the latest seen are dropped. */
+  epoch: number;
 }
 
 const cache = new Map<string, GoalCacheEntry>();
@@ -44,31 +46,41 @@ const cache = new Map<string, GoalCacheEntry>();
 function entryFor(agentId: string): GoalCacheEntry {
   let entry = cache.get(agentId);
   if (!entry) {
-    entry = { goal: undefined, subscribers: new Set(), timer: null, list: null };
+    entry = { goal: undefined, subscribers: new Set(), timer: null, list: null, epoch: 0 };
     cache.set(agentId, entry);
   }
   return entry;
 }
 
-function publish(agentId: string, goals: Goal[]): void {
+function publish(agentId: string, goals: Goal[], epoch: number): void {
   const entry = cache.get(agentId);
   if (!entry) {
     return;
   }
+  // Drop stale responses: a poll in flight while the user cleared the goal
+  // resolves after the action's refresh and would resurrect it for a full
+  // interval. RPC responses carry no timestamps, so order is tracked locally.
+  if (epoch < entry.epoch) {
+    return;
+  }
+  entry.epoch = epoch;
   entry.goal = goals.find((g) => g.agentId === agentId) ?? null;
   for (const notify of entry.subscribers) {
     notify(entry.goal);
   }
 }
 
+let nextEpoch = 1;
+
 async function pollNow(agentId: string): Promise<void> {
   const entry = cache.get(agentId);
   if (!entry?.list) {
     return;
   }
+  const epoch = nextEpoch++;
   try {
     const result = await entry.list({});
-    publish(agentId, result.goals);
+    publish(agentId, result.goals, epoch);
   } catch {
     // Poll again next tick; the host may still be connecting.
   }
@@ -87,17 +99,24 @@ function subscribe(agentId: string, list: ListFn, notify: (goal: Goal | null | u
   }
   return () => {
     entry.subscribers.delete(notify);
-    if (entry.subscribers.size === 0 && entry.timer) {
-      clearInterval(entry.timer);
-      entry.timer = null;
+    if (entry.subscribers.size === 0) {
+      if (entry.timer) {
+        clearInterval(entry.timer);
+        entry.timer = null;
+      }
+      // Drop the cached value with the last subscriber: remounting hours
+      // later must not flash a goal that was cleared in the meantime with
+      // live pause/resume buttons until the first poll corrects it.
+      entry.goal = undefined;
     }
   };
 }
 
 /** Push a fresh goal list into every subscriber of every agent — actions call this after mutating. */
 function republishAll(goals: Goal[]): void {
+  const epoch = nextEpoch++;
   for (const agentId of cache.keys()) {
-    publish(agentId, goals);
+    publish(agentId, goals, epoch);
   }
 }
 

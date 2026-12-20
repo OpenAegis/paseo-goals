@@ -59,3 +59,24 @@ test("instruction-echo does not complete (the exact attack)", () => {
   // This documents the boundary: bare echo still completes. Known residual risk.
   expect(scanGoalMarkers(out)?.kind).toBe("complete");
 });
+
+test("unrelated inline code span before real marker still completes", () => {
+  // Regression: "written to `result.txt`. <goal-complete/>" — the closing
+  // backtick of an unrelated span must not swallow the real marker.
+  const out = "done everything\noutput written to `result.txt`. <goal-complete/>";
+  expect(scanGoalMarkers(out)?.kind).toBe("complete");
+});
+
+test("blocked reason preserves underscores and backticks", () => {
+  // Regression: env vars and snake_case identifiers must survive capture.
+  const m = scanGoalMarkers("<goal-blocked>missing API_KEY in config_prod.yaml</goal-blocked>");
+  expect(m?.kind).toBe("blocked");
+  if (m?.kind === "blocked") {
+    expect(m.reason).toBe("missing API_KEY in config_prod.yaml");
+  }
+});
+
+test("truly quoted marker inside complete span still does not complete", () => {
+  const out = "the docs say `<goal-complete/>` ends it\n";
+  expect(scanGoalMarkers(out)).toBeNull();
+});

@@ -6,6 +6,7 @@ import { Text, View } from "react-native";
 import { goalListRpc, type Goal } from "../shared/goal";
 import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
+import { formatNudgeCounter } from "./nudge-counter";
 import { settingsSnapshot, syncSettingsCache } from "./settings-cache";
 
 export interface KickoffMessageData {
@@ -115,7 +116,9 @@ export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffM
       {settings.instructionsDisplay === "chip" ? (
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10, lineHeight: 14, paddingLeft: 4 }}>
           {t("kickoff.chipCaption", {
-            value: goal ? `${goal.nudges}/${goal.maxNudges}` : "?",
+            // Raw n/max was "0/0" for unlimited goals — nonsense. Use the
+            // same counter formatter every other surface does (n/∞).
+            value: goal ? (formatNudgeCounter(goal.nudges, goal.maxNudges, "fraction") ?? "?") : "?",
           })}
         </Text>
       ) : null}
@@ -123,7 +126,8 @@ export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffM
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15 }}>
           {t("kickoff.inlineBody", {
             objective: goal.objective,
-            value: `${goal.maxNudges}`,
+            // maxNudges 0 means unlimited — showing "0" reads as a zero cap.
+            value: goal.maxNudges === 0 ? "∞" : `${goal.maxNudges}`,
           })}
         </Text>
       ) : null}

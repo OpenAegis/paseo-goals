@@ -34,14 +34,16 @@ function composerColumn(node: HTMLElement): ComposerColumn | null {
       break;
     }
   }
-  if (!input) {
-    input = document.querySelector('[data-testid="message-input-root"]');
-  }
+  // No document-global fallback: in composer-less surfaces (sheet, embed) the
+  // scoped climb finds nothing, and a global query would pin this pane's card
+  // into a DIFFERENT agent's composer. A missing composer means there is
+  // nothing correct to pin to — bail.
   if (!(input instanceof HTMLElement)) {
     return null;
   }
   const inputWidth = input.getBoundingClientRect().width;
   if (inputWidth === 0) {
+    // Width-0 inputs are hidden retained tabs; pinning to them shows nothing.
     return null;
   }
   let host: HTMLElement | null = null;

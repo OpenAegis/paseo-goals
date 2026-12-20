@@ -189,12 +189,21 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     updatedAt: new Date().toISOString(),
   };
   delete updated.completedAt;
+  // blockedReason survives the spread otherwise — a resumed goal would carry
+  // "auto-continue limit reached" next to its ACTIVE status forever.
+  delete updated.blockedReason;
   await putGoal(updated);
   const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, updated.nudges + 1, buildContinueMessage(updated, updated.nudges + 1)));
   if (!sent) {
-    const reverted: Goal = { ...goal, updatedAt: new Date().toISOString() };
-    await putGoal(reverted);
-    return reverted;
+    // Don't blind-revert: a clear/edit landing during the send would be
+    // resurrected by the revert write.
+    const current = await getGoal(agentId);
+    if (current && current.status === "active" && current.updatedAt === updated.updatedAt) {
+      const reverted: Goal = { ...goal, updatedAt: new Date().toISOString() };
+      await putGoal(reverted);
+      return reverted;
+    }
+    return null;
   }
   console.log(`${LOG_PREFIX} goal resumed agent=${agentId}`);
   return updated;
@@ -323,12 +332,39 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
 
 export type GoalMarker = { kind: "complete" } | { kind: "blocked"; reason: string } | null;
 
-function normalizeLine(line: string): string {
+function normalizeMarkerLine(line: string): string {
   return line
     .replace(/^>\s*/, "")
     .replace(/[*_`~]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * True when the marker opening tag sits inside a COMPLETE inline code span
+ * on this line. The naive "any backtick before the marker" test false-hits
+ * legitimate endings like "written to `result.txt`. <goal-complete/>" where
+ * the closing backtick of an unrelated span precedes the marker.
+ */
+function markerInsideCodeSpan(line: string): boolean {
+  let inSpan = false;
+  let spanStart = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] !== "`") {
+      continue;
+    }
+    if (!inSpan) {
+      inSpan = true;
+      spanStart = i;
+    } else {
+      const content = line.slice(spanStart, i + 1);
+      if (/<goal-(complete|blocked)/.test(content)) {
+        return true;
+      }
+      inSpan = false;
+    }
+  }
+  return inSpan && /<goal-(complete|blocked)/.test(line.slice(spanStart));
 }
 
 export function scanGoalMarkers(output: string): GoalMarker {
@@ -342,15 +378,19 @@ export function scanGoalMarkers(output: string): GoalMarker {
     .filter((line) => line.length > 0)
     .slice(-3);
   for (const line of lines.reverse()) {
-    // A marker inside an inline code span (surrounded by backticks) is a
-    // quote, not a completion — test the raw line before normalization.
-    if (/`[^`]*<goal-(complete|blocked)/.test(line)) {
+    // A marker inside an inline code span is a quote, not a completion.
+    if (markerInsideCodeSpan(line)) {
       continue;
     }
-    const normalized = normalizeLine(line);
-    const blocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(normalized);
+    // Capture the reason from the RAW line first: normalization strips every
+    // underscore and backtick, which corrupts exactly what technical reasons
+    // carry (API_KEY, config_prod.yaml, file paths). Normalized matching is
+    // only the fallback for emphasis leaking into the marker syntax itself.
+    const rawBlocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(line);
+    const normalized = normalizeMarkerLine(line);
+    const blocked = rawBlocked ?? /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(normalized);
     if (blocked) {
-      const reason = blocked[1]!.trim() || "no reason given";
+      const reason = blocked[1]!.replace(/^[*_`~\s]+|[*_`~\s]+$/g, "").trim() || "no reason given";
       return { kind: "blocked", reason: reason.slice(0, 300) };
     }
     if (/(^|\s)<goal-complete\s*\/?>$/.test(normalized)) {
@@ -362,9 +402,14 @@ export function scanGoalMarkers(output: string): GoalMarker {
 
 async function fetchTurnOutput(paseo: Paseo, agentId: string, turnId: string | null): Promise<string> {
   try {
+    // Depth 2, not 1: if any newer turn started while end-of-turn processing
+    // was still in flight, the 1-turn tail window drops the ended turn
+    // entirely — and with it a genuine <goal-complete/> the agent will never
+    // repeat. The turnId filter keeps the extra depth from leaking other
+    // turns' text into the scan.
     const page = await paseo.agents.ref(agentId).timeline.refetch({
       direction: "tail",
-      limit: 1,
+      limit: 2,
       wholeTurns: true,
     });
     const entries = turnId ? page.entries.filter((entry) => entry.turnId === turnId) : page.entries;
@@ -411,10 +456,23 @@ export async function handleTurnEnded(
       };
       await putGoal(updated);
       console.log(`${LOG_PREFIX} goal paused after ${failures} failures agent=${agentId}`);
-    } else {
-      const updated: Goal = { ...goal, consecutiveFailures: failures, updatedAt: now };
-      await putGoal(updated);
+      return;
     }
+    // A failed turn must not silently kill the goal: without a continuation
+    // send no further turn ever happens, the failure counter can never reach
+    // the cap, and the goal would sit "active" forever with no indication it
+    // died. Retry the continuation; only the repeated-failure cap pauses.
+    // The retry is not a nudge — no budget is burned for turns the agent
+    // never got to run.
+    const retried: Goal = { ...goal, consecutiveFailures: failures, updatedAt: now };
+    const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, goal.nudges, buildContinueMessage(retried, goal.nudges)));
+    if (!sent) {
+      const paused: Goal = { ...retried, status: "paused", pausedReason: "auto-continue send failed" };
+      await putGoal(paused);
+      return;
+    }
+    await putGoal(retried);
+    console.log(`${LOG_PREFIX} continuation retried after failed turn agent=${agentId} failures=${failures}`);
     return;
   }
 
@@ -462,6 +520,15 @@ export async function handleTurnEnded(
   if (!sent) {
     const paused: Goal = { ...reset, status: "paused", pausedReason: "auto-continue send failed" };
     await putGoal(paused);
+    return;
+  }
+  // The send itself is a slow network call: a user clear/pause/edit landing
+  // during it must not be clobbered by this write — the goal would resurrect
+  // and keep nudging after the user explicitly killed it. Same guard as the
+  // pre-fetch one, second checkpoint.
+  const afterSend = await getGoal(agentId);
+  if (!afterSend || afterSend.status !== "active" || afterSend.objective !== goal.objective || afterSend.updatedAt !== goal.updatedAt) {
+    console.log(`${LOG_PREFIX} post-send write dropped: goal changed concurrently agent=${agentId}`);
     return;
   }
   const nudged: Goal = { ...reset, nudges: nextNudge };

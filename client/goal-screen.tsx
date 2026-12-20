@@ -181,8 +181,8 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
 
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
         {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges, "fraction") ?? "" })}
-        {goal.blockedReason ? ` · ${goal.blockedReason}` : ""}
-        {goal.pausedReason ? ` · ${goal.pausedReason}` : ""}
+        {goal.status === "blocked" && goal.blockedReason ? ` · ${goal.blockedReason}` : ""}
+        {goal.status === "paused" && goal.pausedReason ? ` · ${goal.pausedReason}` : ""}
       </Text>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
