@@ -17,6 +17,9 @@ export const goalText = defineTranslations({
         completed: "completed",
         blocked: "blocked",
       },
+      kickoff: {
+        sentAsGoal: "🎯 Sent as goal",
+      },
       attachment: {
         title: "Goal",
         pickerTitle: "Attach or create a goal",
@@ -106,6 +109,9 @@ export const goalText = defineTranslations({
         completed: "已完成",
         blocked: "受阻",
       },
+      kickoff: {
+        sentAsGoal: "🎯 已作为目标发送",
+      },
       attachment: {
         title: "目标",
         pickerTitle: "附加或创建目标",
@@ -153,8 +159,6 @@ export const goalText = defineTranslations({
         buttonLabelsHint: "在操作图标旁显示文字标签",
         defaultMaxNudgesLabel: "默认续跑上限",
         defaultMaxNudgesHint: "新目标的自动续跑上限；0 或留空 = 无限",
-      },
-      kickoff: {
       },
       edit: {
         limitLabel: "上限",

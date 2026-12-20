@@ -5,6 +5,7 @@ import { Platform, View } from "react-native";
 import type { GoalStatus } from "../shared/goal";
 import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
+import { startKickoffInjection } from "./kickoff-injector";
 import { useAgentGoal } from "./use-agent-goal";
 import { GoalStatusRow } from "./goal-status-row";
 import { syncSettingsCache } from "./settings-cache";
@@ -139,7 +140,7 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
 }
 
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
-  useTranslation(goalText);
+  const { t } = useTranslation(goalText);
   const settings = useSettings(goalSettings);
   if (settings.status === "ready") {
     syncSettingsCache(settings.values);
@@ -154,6 +155,12 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   const inFooter = position === "footer" || (position === "pinned" && Platform.OS !== "web");
   const visible = Boolean(state.goal) && (pinned || inFooter) && settings.status === "ready";
   useFixedPinning(cardRef, visible && pinned);
+  // Kickoff bubble DOM injection: strip the 🎯 marker line and append the
+  // small caption INSIDE the native row. Runs per-agent but the singleton is
+  // idempotent; the copy simply refreshes with the active locale.
+  useEffect(() => {
+    startKickoffInjection({ sentAsGoal: t("kickoff.sentAsGoal") });
+  }, [t]);
 
   const cardStyle = {
     flexDirection: "row" as const,
