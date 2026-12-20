@@ -116,36 +116,37 @@ function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node |
   if (!(input instanceof HTMLElement)) {
     return null;
   }
-  // Fixed-depth climb, NOT a width chain: timeline rows share the responsive
-  // narrow width with the composer column (both 820 in the measured layout),
-  // so a same-width climb escapes the composer and lands inside the scrolling
-  // history — the card then appears appended to the message stream. The host
-  // anatomy is input → wrapper → wrapper → composer column (3 levels); class
-  // names are per-build hashes but the depth is stable within a session.
+  // Structural criterion, not depth and not width-chains: wrapper depths and
+  // widths both vary with layout state (timeline rows share the responsive
+  // narrow width), which is how earlier versions leaked the card into the
+  // message stream. The composer column is instead the input root's LOWEST
+  // ancestor that is free of timeline rows ([data-history-row-id]).
   const inputWidth = input.getBoundingClientRect().width;
   if (inputWidth === 0) {
     return null;
   }
-  let host: HTMLElement | null = input;
-  for (let depth = 0; depth < 3; depth++) {
-    host = host?.parentElement ?? null;
+  // The composer column is the HIGHEST narrow (input-width), row-free
+  // ancestor. Stop climbing on either signal: a width jump means we left the
+  // composer's centered constraint for the full-width shell, and a timeline
+  // row means we hit the shared chat container — either way the card would
+  // land outside the composer.
+  let host: HTMLElement | null = null;
+  let cursor: HTMLElement | null = input.parentElement;
+  while (cursor && cursor !== document.body) {
+    if (cursor.querySelector("[data-history-row-id]")) {
+      break;
+    }
+    if (host && Math.abs(cursor.getBoundingClientRect().width - inputWidth) >= 2) {
+      break;
+    }
+    host = cursor;
+    cursor = cursor.parentElement;
   }
   if (!host) {
     return null;
   }
-  // Validation, fail-closed: a wrong slot is worse than no slot — skip this
-  // round and let the 500ms re-assert retry once the layout settles.
-  if (Math.abs(host.getBoundingClientRect().width - inputWidth) >= 2) {
-    return null;
-  }
   if (!host.contains(input)) {
     return null;
-  }
-  if (host.querySelector("[data-history-row-id]")) {
-    return null;
-  }
-  if (host.contains(node)) {
-    // Card already inside the column — fine, positioning below still applies.
   }
   return { parent: host, before: host.firstChild };
 }
