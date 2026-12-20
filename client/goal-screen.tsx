@@ -11,6 +11,7 @@ import {
   type Goal,
 } from "../shared/goal";
 import { goalText } from "./i18n";
+import { formatNudgeCounter } from "./nudge-counter";
 
 const POLL_INTERVAL_MS = 4000;
 
@@ -179,7 +180,7 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
       </Text>
 
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-        {t("common.autoContinue", { value: `${goal.nudges}/${goal.maxNudges}` })}
+        {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges) })}
         {goal.blockedReason ? ` · ${goal.blockedReason}` : ""}
         {goal.pausedReason ? ` · ${goal.pausedReason}` : ""}
       </Text>

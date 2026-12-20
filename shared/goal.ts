@@ -3,7 +3,8 @@ import { z } from "zod";
 
 export const GOAL_ITEM_KIND = "goal-command";
 export const GOAL_ITEM_VERSION = 1;
-export const DEFAULT_MAX_NUDGES = 20;
+/** 0 means unlimited auto-continue. */
+export const DEFAULT_MAX_NUDGES = 0;
 export const MAX_CONSECUTIVE_FAILURES = 3;
 
 export const goalStatusSchema = z.enum(["active", "paused", "completed", "blocked"]);
@@ -17,7 +18,7 @@ export const goalSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   nudges: z.number().int().min(0),
-  maxNudges: z.number().int().min(1),
+  maxNudges: z.number().int().min(0),
   consecutiveFailures: z.number().int().min(0),
   completedAt: z.string().optional(),
   blockedReason: z.string().optional(),
@@ -65,7 +66,7 @@ export const goalSetRpc = defineRpc({
     agentId: z.string(),
     agentTitle: z.string().optional(),
     objective: z.string(),
-    maxNudges: z.number().int().min(1).max(100).optional(),
+    maxNudges: z.number().int().min(0).optional(),
     /** The user's verbatim input including the `/goal` prefix; `hideGoalPrefix` is display-layer only. */
     sourceText: z.string().min(1),
   }),

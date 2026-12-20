@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { GoalItemData, GoalItemPhase } from "../shared/goal";
 import { goalText } from "./i18n";
+import { formatNudgeCounter } from "./nudge-counter";
 
 type PhaseTone = "accent" | "success" | "warning" | "danger" | "muted";
 type CaptionKey = "captions.sentAsGoal" | "captions.scheduledGoalCreated";
@@ -109,7 +110,7 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
 
   const counter =
     typeof data.nudges === "number" && typeof data.maxNudges === "number"
-      ? `${data.nudges}/${data.maxNudges}`
+      ? formatNudgeCounter(data.nudges, data.maxNudges)
       : data.phase === "limit" && typeof data.maxNudges === "number"
         ? `${data.maxNudges}/${data.maxNudges}`
         : null;

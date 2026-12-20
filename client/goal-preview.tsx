@@ -6,6 +6,7 @@ import type { Goal } from "../shared/goal";
 import type { InstructionsDisplay } from "../shared/settings";
 import { goalText } from "./i18n";
 import { GoalStatusRow } from "./goal-status-row";
+import { formatNudgeCounter } from "./nudge-counter";
 import { STATUS_ICON } from "./goal-footer";
 
 type Theme = Parameters<typeof GoalStatusRow>[0]["theme"];
@@ -75,7 +76,7 @@ export function GoalStatusPreview({
       onEditStart={() => setEditing(true)}
       onEditDone={() => setEditing(false)}
       onPause={() => setGoal({ ...goal, status: "paused" })}
-      onResume={() => setGoal({ ...goal, status: "active", nudges: Math.min(goal.nudges + 1, goal.maxNudges) })}
+      onResume={() => setGoal({ ...goal, status: "active", nudges: goal.maxNudges === 0 ? goal.nudges + 1 : Math.min(goal.nudges + 1, goal.maxNudges) })}
       onClear={() => setGoal(null)}
       onEditSave={async (objective) => {
         setGoal({ ...goal, objective });
@@ -104,7 +105,7 @@ export function GoalStatusPreview({
   const pill = goal ? (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}
-      label={`${goal.objective.length > 24 ? `${goal.objective.slice(0, 24)}…` : goal.objective} · ${goal.nudges}/${goal.maxNudges}`}
+      label={`${goal.objective.length > 24 ? `${goal.objective.slice(0, 24)}…` : goal.objective} · ${formatNudgeCounter(goal.nudges, goal.maxNudges)}`}
       title={goal.objective}
       onPress={() => {}}
     />

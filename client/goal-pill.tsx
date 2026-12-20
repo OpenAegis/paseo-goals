@@ -8,6 +8,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
+import { formatNudgeCounter } from "./nudge-counter";
 import { useAgentGoal } from "./use-agent-goal";
 import { GoalStatusRow } from "./goal-status-row";
 import { STATUS_ICON } from "./goal-footer";
@@ -63,7 +64,7 @@ export function GoalPillItem({ agentId, openPopover }: PluginComposerPillItemPro
   return (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}
-      label={`${objective} · ${goal.nudges}/${goal.maxNudges}`}
+      label={`${objective} · ${formatNudgeCounter(goal.nudges, goal.maxNudges)}`}
       title={`${t(`status.${goal.status}`)} · ${goal.objective}`}
       onPress={() => openPopover(GoalPopover)}
     />

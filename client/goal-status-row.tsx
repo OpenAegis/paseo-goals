@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Goal } from "../shared/goal";
 import { goalText } from "./i18n";
+import { formatNudgeCounter } from "./nudge-counter";
 import { STATUS_ICON } from "./goal-footer";
 
 type Theme = {
@@ -99,7 +100,7 @@ export function GoalStatusRow({
   );
   const counterPart = (
     <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2, flexShrink: 0 }}>
-      {t("common.autoContinue", { value: `${goal.nudges}/${goal.maxNudges}` })}
+      {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges) })}
     </Text>
   );
 

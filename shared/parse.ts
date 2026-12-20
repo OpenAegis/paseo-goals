@@ -36,7 +36,7 @@ function camelFlag(flag: string): string {
  * Parses the `/goal` argument string.
  *
  *   /goal <objective>                      → set a persistent goal
- *   /goal --max=20 <objective>             → set with a custom nudge limit
+ *   /goal --max=20 <objective>             → set with a custom nudge limit (0 = unlimited, the default)
  *   /goal status|pause|resume|clear        → lifecycle subcommands
  *   /goal --every 30m [flags] <objective>  → recurring scheduled goal
  *   /goal --cron "0 9 * * *" <objective>   → cron scheduled goal
@@ -58,8 +58,8 @@ export function parseGoalCommand(raw: string): GoalCommand {
       }
       if (flag === "max") {
         const n = Number(value);
-        if (!Number.isInteger(n) || n < 1 || n > 100) {
-          throw new Error("--max must be an integer between 1 and 100");
+        if (!Number.isInteger(n) || n < 0) {
+          throw new Error("--max must be a non-negative integer (0 = unlimited)");
         }
         maxNudges = n;
       } else if (flag === "max-runs") {

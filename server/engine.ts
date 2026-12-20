@@ -231,7 +231,7 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     });
     return goal;
   }
-  const nudges = Math.min(goal.nudges + 1, goal.maxNudges);
+  const nudges = goal.maxNudges === 0 ? goal.nudges + 1 : Math.min(goal.nudges + 1, goal.maxNudges);
   const updated: Goal = {
     ...goal,
     status: "active",
@@ -491,7 +491,7 @@ export async function handleTurnEnded(
     return;
   }
 
-  if (reset.nudges >= reset.maxNudges) {
+  if (reset.maxNudges > 0 && reset.nudges >= reset.maxNudges) {
     const exhausted: Goal = {
       ...reset,
       status: "blocked",

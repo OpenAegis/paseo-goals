@@ -1,6 +1,6 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { useSettings, useTranslation } from "@getpaseo/plugin/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import type { GoalStatus } from "../shared/goal";
 import { goalSettings } from "../shared/settings";
@@ -18,21 +18,50 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
 
 /**
  * HACK — "pinned" mode: react-native-web passes `position: "fixed"` through
- * as real CSS (the host composer itself relies on this). The wrapper spans
- * the viewport bottom, click-through (`pointerEvents="none"`), with the card
- * re-centered on the chat column (the host's default contentMaxWidth, 820px)
- * and re-clickable. Offsets are estimates of the composer block height; a
- * host layout change can misalign it. Non-web platforms fall back to the
- * in-flow footer placement.
+ * as real CSS (the host composer itself relies on this). The wrapper is
+ * click-through (`pointerEvents="none"`); the card re-centers on the chat
+ * column (the host's default contentMaxWidth, 820px) and is clickable again.
+ * The bottom offset is measured live against the host composer's
+ * `message-input-root` DOM node via ResizeObserver, because the composer
+ * height varies with queued messages, attachments and the toolbar. A host
+ * layout change can still break the anchor; non-web platforms fall back to
+ * the in-flow footer placement.
  */
-const PINNED_WRAPPER_STYLE = {
-  position: "fixed",
-  bottom: 88,
-  left: 0,
-  right: 0,
-  zIndex: 50,
-  alignItems: "center",
-} as const;
+function useComposerBottomOffset(): number {
+  const [bottom, setBottom] = useState(120);
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    let observer: ResizeObserver | null = null;
+    const measure = () => {
+      const node = document.querySelector('[data-testid="message-input-root"]');
+      if (!node) {
+        return;
+      }
+      const rect = node.getBoundingClientRect();
+      setBottom(Math.max(8, Math.round(window.innerHeight - rect.top + 6)));
+    };
+    const attach = () => {
+      const node = document.querySelector('[data-testid="message-input-root"]');
+      if (node) {
+        observer = new ResizeObserver(measure);
+        observer.observe(node);
+        measure();
+      }
+    };
+    attach();
+    // The composer mounts after the transcript on first render; retry once.
+    const retry = window.setTimeout(attach, 500);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.clearTimeout(retry);
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  return bottom;
+}
 
 const PINNED_CARD_WIDTH = { width: "100%", maxWidth: 820 } as const;
 
@@ -50,6 +79,7 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   }
   const position = settings.values.statusPosition;
   const pinned = position === "pinned" && Platform.OS === "web";
+  const pinnedBottom = useComposerBottomOffset();
   if (position !== "footer" && !pinned) {
     return null;
   }
@@ -84,9 +114,21 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   };
 
   if (pinned) {
+    // RNW types don't include `fixed`; verified pass-through in the host bundle.
     return (
-      // RNW types don't include `fixed`; verified pass-through in the host bundle.
-      <View pointerEvents="none" style={[PINNED_WRAPPER_STYLE as never, { marginTop: 0 }]}>
+      <View
+        pointerEvents="none"
+        style={[
+          {
+            position: "fixed",
+            bottom: pinnedBottom,
+            left: 0,
+            right: 0,
+            zIndex: 50,
+            alignItems: "center",
+          } as never,
+        ]}
+      >
         <View pointerEvents="auto" style={[cardStyle, PINNED_CARD_WIDTH]}>
           {row}
         </View>

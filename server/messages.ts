@@ -35,7 +35,9 @@ export function buildGoalInstructions(goal: Goal): string {
         "",
         `目标：${goal.objective}`,
         "",
-        `请持续朝这个目标推进。每一轮结束后，我会自动发送"继续"，直到你完成目标或达到自动续跑上限（${goal.maxNudges} 次）。`,
+        goal.maxNudges === 0
+          ? `请持续朝这个目标推进。每一轮结束后，我会自动发送"继续"，直到你完成目标（不限次数）。`
+          : `请持续朝这个目标推进。每一轮结束后，我会自动发送"继续"，直到你完成目标或达到自动续跑上限（${goal.maxNudges} 次）。`,
         "",
         markerInstructions(true),
       ].join("\n")
@@ -44,7 +46,9 @@ export function buildGoalInstructions(goal: Goal): string {
         "",
         `Objective: ${goal.objective}`,
         "",
-        `Keep working toward this objective. After each of your turns I will automatically send "continue" until you finish, or until the auto-continue limit (${goal.maxNudges} times) is reached.`,
+        goal.maxNudges === 0
+          ? `Keep working toward this objective. After each of your turns I will automatically send "continue" until you finish (no limit).`
+          : `Keep working toward this objective. After each of your turns I will automatically send "continue" until you finish, or until the auto-continue limit (${goal.maxNudges} times) is reached.`,
         "",
         markerInstructions(false),
       ].join("\n");
@@ -55,7 +59,7 @@ export function buildContinueMessage(goal: Goal, nudgeNumber: number): string {
   if (usesCJK(goal.objective)) {
     return [
       `继续推进目标："${goal.objective}"`,
-      `（自动续跑 ${nudgeNumber}/${goal.maxNudges}）`,
+      `（自动续跑 ${nudgeNumber}${goal.maxNudges === 0 ? "" : `/${goal.maxNudges}`}）`,
       "",
       "目标完全达成时，请在最后一行输出：",
       "<goal-complete/>",
@@ -65,7 +69,7 @@ export function buildContinueMessage(goal: Goal, nudgeNumber: number): string {
   }
   return [
     `Continue toward the goal: "${goal.objective}"`,
-    `(auto-continue ${nudgeNumber}/${goal.maxNudges})`,
+    `(auto-continue ${nudgeNumber}${goal.maxNudges === 0 ? "" : `/${goal.maxNudges}`})`,
     "",
     "When the objective is fully achieved, end your final message with a line containing exactly:",
     "<goal-complete/>",
