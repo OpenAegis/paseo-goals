@@ -1,4 +1,4 @@
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import {
   clearGoal,
   handleTurnEnded,
@@ -79,8 +79,24 @@ export default function contribute(server: PluginServerContext) {
     return { ok: goal !== null, goal };
   });
 
-  server.handle(goalListRpc, async () => {
-    return { goals: await listAllGoals() };
+  server.handle(goalListRpc, async (_input: unknown, { paseo }: PluginHandlerContext) => {
+    const goals = await listAllGoals();
+    // Agent titles in state are snapshots from goal-set time — a fresh agent
+    // shows its first prompt ("2026-12-18T… Initializing build enviro…")
+    // forever. Reconcile against the live agent list so screens and pickers
+    // show what the user actually renamed their agents to.
+    try {
+      const result = await paseo.agents.list();
+      const titles = new Map(result.entries.map((entry) => [entry.agent.id, entry.agent.title] as const));
+      return {
+        goals: goals.map((goal) => {
+          const live = titles.get(goal.agentId);
+          return live && live !== goal.agentTitle ? { ...goal, agentTitle: live } : goal;
+        }),
+      };
+    } catch {
+      return { goals };
+    }
   });
 
   server.handle(goalSearchRpc, async ({ query }) => {
