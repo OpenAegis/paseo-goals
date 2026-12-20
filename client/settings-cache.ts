@@ -14,6 +14,11 @@ let current: GoalSettings = {
   hideGoalPrefix: true,
   sentIndicatorStyle: "badge",
   language: "auto",
+  counterStyle: "fraction",
+  showStatusText: true,
+  objectiveLength: "short",
+  buttonLabels: false,
+  defaultMaxNudges: 0,
 };
 
 /**

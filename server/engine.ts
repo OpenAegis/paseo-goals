@@ -15,6 +15,7 @@ import { latestOutputText } from "./inspect";
 import { buildContinueMessage, buildGoalInstructions, buildScheduledPrompt } from "./messages";
 import { getGoal, listGoals, putGoal, removeGoal } from "./state";
 import type { PluginSettings } from "@getpaseo/plugin/server";
+import { z } from "zod";
 import type { goalSettingsSchema } from "../shared/settings";
 
 const LOG_PREFIX = "[goal-command]";
@@ -23,8 +24,20 @@ const OBJECTIVE_LIMIT = 4000;
 let settingsHandle: PluginSettings<typeof goalSettingsSchema> | null = null;
 
 /** Called once from index.server.ts after registerSettings. */
+let settingsSnapshot: z.infer<typeof goalSettingsSchema> | null = null;
+
 export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>): void {
   settingsHandle = settings;
+  settings.subscribe((state) => {
+    if (state.status === "ready") {
+      settingsSnapshot = state.values;
+    }
+  });
+  void settings.read().then((state) => {
+    if (state.status === "ready") {
+      settingsSnapshot = state.values;
+    }
+  });
 }
 
 
@@ -118,7 +131,7 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
     nudges: 0,
-    maxNudges: input.maxNudges ?? DEFAULT_MAX_NUDGES,
+    maxNudges: input.maxNudges ?? settingsSnapshot?.defaultMaxNudges ?? DEFAULT_MAX_NUDGES,
     consecutiveFailures: 0,
     ...(input.sourceText ? { kickoffText: input.sourceText } : {}),
   };
@@ -223,13 +236,6 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     });
     return null;
   }
-  if (goal.status === "completed" || goal.status === "blocked") {
-    await appendGoalItem(paseo, agentId, {
-      phase: "notice",
-      reason: `目标已结束（${goal.status}），请用 /goal <新目标> 重新开始。 · Goal already ${goal.status}; start a new one with /goal <objective>.`,
-    });
-    return goal;
-  }
   if (goal.status === "active") {
     await appendGoalItem(paseo, agentId, {
       phase: "notice",
@@ -246,6 +252,7 @@ export async function resumeGoal(paseo: Paseo, agentId: string): Promise<Goal | 
     consecutiveFailures: 0,
     updatedAt: new Date().toISOString(),
   };
+  delete (updated as { completedAt?: string }).completedAt;
   await putGoal(updated);
   await appendGoalItem(paseo, agentId, {
     phase: "resumed",

@@ -10,9 +10,10 @@ import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
 import { formatNudgeCounter } from "./nudge-counter";
 import { useAgentGoal } from "./use-agent-goal";
+import { truncateObjective } from "./nudge-counter";
 import { GoalStatusRow } from "./goal-status-row";
 import { STATUS_ICON } from "./goal-footer";
-import { syncSettingsCache } from "./settings-cache";
+import { settingsSnapshot, syncSettingsCache } from "./settings-cache";
 
 function GoalPopover({ agentId, theme }: PluginComposerPillPopoverProps) {
   const state = useAgentGoal(agentId);
@@ -59,8 +60,7 @@ export function GoalPillItem({ agentId, openPopover }: PluginComposerPillItemPro
     return null;
   }
 
-  const objective =
-    goal.objective.length > 32 ? `${goal.objective.slice(0, 32)}…` : goal.objective;
+  const objective = truncateObjective(goal.objective, settingsSnapshot().objectiveLength);
   return (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}

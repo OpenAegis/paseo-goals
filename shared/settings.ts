@@ -33,6 +33,16 @@ export const goalSettingsSchema = z.object({
    * client-reported locale (persisted), or force Chinese/English.
    */
   language: z.enum(["auto", "zh", "en"]).default("auto"),
+  /** Nudge counter style on the status card: full `n/total`, compact `n`, or hidden. */
+  counterStyle: z.enum(["fraction", "compact", "hidden"]).default("fraction"),
+  /** Show the uppercase status text next to the status icon (false = icon only). */
+  showStatusText: z.boolean().default(true),
+  /** Objective truncation length on compact surfaces (pill). */
+  objectiveLength: z.enum(["short", "medium", "long"]).default("short"),
+  /** Action buttons render text labels instead of icon-only glyphs. */
+  buttonLabels: z.boolean().default(false),
+  /** Default auto-continue limit for newly created goals without an explicit limit; 0 = unlimited. */
+  defaultMaxNudges: z.number().int().min(0).default(0),
 });
 
 export const goalSettings = defineSettings({

@@ -180,7 +180,7 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
       </Text>
 
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-        {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges) })}
+        {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges, "fraction") ?? "" })}
         {goal.blockedReason ? ` · ${goal.blockedReason}` : ""}
         {goal.pausedReason ? ` · ${goal.pausedReason}` : ""}
       </Text>
@@ -189,7 +189,7 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
         {goal.status === "active" ? (
           <ActionButton icon="Pause" label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} />
         ) : null}
-        {goal.status === "paused" ? (
+        {goal.status === "paused" || goal.status === "completed" || goal.status === "blocked" ? (
           <ActionButton icon="Play" label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} />
         ) : null}
         <ActionButton icon="Trash2" label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} />

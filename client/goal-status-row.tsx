@@ -6,6 +6,7 @@ import type { Goal } from "../shared/goal";
 import { goalText } from "./i18n";
 import { formatNudgeCounter } from "./nudge-counter";
 import { STATUS_ICON } from "./goal-footer";
+import { settingsSnapshot } from "./settings-cache";
 
 type Theme = {
   colors: {
@@ -50,8 +51,9 @@ export interface GoalStatusRowProps {
 
 /**
  * One goal status line: status glyph + badge, objective (or edit field),
- * nudge counter, icon-only actions. Shared by the chat footer card and the
- * composer pill popover.
+ * nudge counter, actions. Shared by the chat footer card and the composer
+ * pill popover. Display density follows the display settings snapshot
+ * (synced by whichever surface loads settings first).
  */
 export function GoalStatusRow({
   goal,
@@ -71,6 +73,10 @@ export function GoalStatusRow({
   const [limitDraft, setLimitDraft] = useState(goal.maxNudges === 0 ? "" : String(goal.maxNudges));
   const fs = theme.fontSize?.content ?? 12;
   const statusColor = statusColorOf(goal, theme);
+  const display = settingsSnapshot();
+  const showStatusText = display?.showStatusText ?? true;
+  const counterStyle = display?.counterStyle ?? "fraction";
+  const buttonLabels = display?.buttonLabels ?? false;
 
   const limitText = limitDraft.trim();
   const limitValid = limitText === "" || /^\d+$/.test(limitText);
@@ -90,24 +96,27 @@ export function GoalStatusRow({
   const statusPart = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
       <Icon name={STATUS_ICON[goal.status]} size={12} color={statusColor} />
-      <Text
-        style={{
-          color: statusColor,
-          fontSize: fs - 2,
-          fontWeight: "700",
-          textTransform: "uppercase",
-          letterSpacing: 0.5,
-        }}
-      >
-        {t(`status.${goal.status}`)}
-      </Text>
+      {showStatusText ? (
+        <Text
+          style={{
+            color: statusColor,
+            fontSize: fs - 2,
+            fontWeight: "700",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+          }}
+        >
+          {t(`status.${goal.status}`)}
+        </Text>
+      ) : null}
     </View>
   );
-  const counterPart = (
+  const counter = formatNudgeCounter(goal.nudges, goal.maxNudges, counterStyle);
+  const counterPart = counter !== null ? (
     <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2, flexShrink: 0 }}>
-      {t("common.autoContinue", { value: formatNudgeCounter(goal.nudges, goal.maxNudges) })}
+      {t("common.autoContinue", { value: counter })}
     </Text>
-  );
+  ) : null;
 
   if (editing) {
     return (
@@ -121,18 +130,20 @@ export function GoalStatusRow({
           onChangeText={setDraft}
           multiline
           autoFocus
+          placeholder={t("edit.objectivePlaceholder")}
           style={{
+            width: "100%",
             color: theme.colors.foreground,
             fontSize: fs,
             borderWidth: 1,
-            borderColor: theme.colors.border,
+            borderColor: theme.colors.accent,
             borderRadius: 6,
             paddingHorizontal: 8,
-            paddingVertical: 4,
+            paddingVertical: 5,
             backgroundColor: theme.colors.surface0,
           }}
         />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2 }}>{t("edit.limitLabel")}</Text>
           <TextInput
             value={limitDraft}
@@ -151,27 +162,22 @@ export function GoalStatusRow({
               backgroundColor: theme.colors.surface0,
             }}
           />
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2 }}>{t("edit.limitHint")}</Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          <IconButton
-            icon="Check"
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: fs - 2, flexShrink: 1 }}>{t("edit.limitHint")}</Text>
+          <View style={{ flex: 1 }} />
+          <TextButton
             label={t("buttons.save")}
             theme={theme}
+            tone="accent"
             disabled={busy || draft.trim().length === 0 || !limitValid}
             onPress={() => void save()}
           />
-          <IconButton
-            icon="X"
-            label={t("buttons.cancel")}
-            theme={theme}
-            disabled={busy}
-            onPress={onEditDone}
-          />
+          <TextButton label={t("buttons.cancel")} theme={theme} disabled={busy} onPress={onEditDone} />
         </View>
       </View>
     );
   }
+
+  const resumable = goal.status === "paused" || goal.status === "completed" || goal.status === "blocked";
 
   return (
     <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap }}>
@@ -190,13 +196,13 @@ export function GoalStatusRow({
       </Text>
       {counterPart}
       {goal.status === "active" ? (
-        <IconButton icon="Pause" label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} />
+        <IconButton icon="Pause" label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} showLabel={buttonLabels} />
       ) : null}
-      {goal.status === "paused" ? (
-        <IconButton icon="Play" label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} />
+      {resumable ? (
+        <IconButton icon="Play" label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} showLabel={buttonLabels} />
       ) : null}
-      <IconButton icon="Pencil" label={t("buttons.edit")} theme={theme} disabled={busy} onPress={onEditStart} />
-      <IconButton icon="Trash2" label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} />
+      <IconButton icon="Pencil" label={t("buttons.edit")} theme={theme} disabled={busy} onPress={onEditStart} showLabel={buttonLabels} />
+      <IconButton icon="Trash2" label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} showLabel={buttonLabels} />
     </View>
   );
 }
@@ -206,10 +212,11 @@ interface IconButtonProps {
   label: string;
   theme: Theme;
   disabled: boolean;
+  showLabel?: boolean;
   onPress(): void;
 }
 
-function IconButton({ icon, label, theme, disabled, onPress }: IconButtonProps) {
+function IconButton({ icon, label, theme, disabled, showLabel = false, onPress }: IconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -219,6 +226,9 @@ function IconButton({ icon, label, theme, disabled, onPress }: IconButtonProps) 
       onPress={onPress}
       hitSlop={4}
       style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
         padding: 4,
         borderRadius: 4,
         backgroundColor: pressed ? theme.colors.surface2 : "transparent",
@@ -226,6 +236,42 @@ function IconButton({ icon, label, theme, disabled, onPress }: IconButtonProps) 
       })}
     >
       <Icon name={icon} size={14} color={theme.colors.foregroundMuted} />
+      {showLabel ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>{label}</Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+interface TextButtonProps {
+  label: string;
+  theme: Theme;
+  disabled: boolean;
+  tone?: "accent" | "plain";
+  onPress(): void;
+}
+
+function TextButton({ label, theme, disabled, tone = "plain", onPress }: TextButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: tone === "accent" ? theme.colors.accent : theme.colors.border,
+        backgroundColor: pressed ? theme.colors.surface2 : tone === "accent" ? theme.colors.surface1 : "transparent",
+        opacity: disabled ? 0.4 : 1,
+      })}
+    >
+      <Text style={{ color: tone === "accent" ? theme.colors.accent : theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600" }}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

@@ -47,6 +47,36 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
  */
 function useComposerInsertion(ref: { current: unknown }, active: boolean) {
   const originalSlot = useRef<{ parent: HTMLElement; next: Node | null } | null>(null);
+  // Navigation away and back recreates the composer DOM; the card node is
+  // discarded with it and no React re-render fires, so the render-bound
+  // effect below never re-runs. A slow interval re-asserts insertion — cheap
+  // (three property reads when already inserted) and bounded to the footer
+  // item's own lifetime.
+  useEffect(() => {
+    if (!active || Platform.OS !== "web" || typeof document === "undefined") {
+      return;
+    }
+    const reassert = () => {
+      const raw = ref.current as unknown;
+      const node = raw instanceof HTMLElement ? raw : null;
+      if (!node) {
+        return;
+      }
+      const host = insertionSlot(node);
+      if (!host) {
+        return;
+      }
+      if (node.parentNode === host.parent && node.nextSibling === host.before) {
+        return;
+      }
+      if (!originalSlot.current && node.parentElement && node.parentNode !== host.parent) {
+        originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
+      }
+      host.parent.insertBefore(node, host.before);
+    };
+    const interval = window.setInterval(reassert, 500);
+    return () => window.clearInterval(interval);
+  }, [active]);
   useEffect(() => {
     if (!active || Platform.OS !== "web" || typeof document === "undefined") {
       return;
@@ -86,26 +116,40 @@ function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node |
   if (!(input instanceof HTMLElement)) {
     return null;
   }
-  // Measured host anatomy (see commit history): the composer column holds
-  // [queued-messages wrapper, input wrapper chain] as siblings, all sharing
-  // the responsive narrow width. The card must precede the queued rows, so
-  // Host column: the highest ancestor of the input that still carries the
-  // narrow composer width (its own parent is the full-width page column).
-  // Queued-message rows are that column's first children when present, so
-  // inserting before its firstChild puts the card above them in both the
-  // queued and the idle case.
-  const inputWidth = (input as HTMLElement).getBoundingClientRect().width;
-  let host: HTMLElement | null = null;
-  let cursor = (input as HTMLElement).parentElement;
-  while (cursor && Math.abs(cursor.getBoundingClientRect().width - inputWidth) < 2) {
-    host = cursor;
-    cursor = cursor.parentElement;
+  // Fixed-depth climb, NOT a width chain: timeline rows share the responsive
+  // narrow width with the composer column (both 820 in the measured layout),
+  // so a same-width climb escapes the composer and lands inside the scrolling
+  // history — the card then appears appended to the message stream. The host
+  // anatomy is input → wrapper → wrapper → composer column (3 levels); class
+  // names are per-build hashes but the depth is stable within a session.
+  const inputWidth = input.getBoundingClientRect().width;
+  if (inputWidth === 0) {
+    return null;
+  }
+  let host: HTMLElement | null = input;
+  for (let depth = 0; depth < 3; depth++) {
+    host = host?.parentElement ?? null;
   }
   if (!host) {
     return null;
   }
+  // Validation, fail-closed: a wrong slot is worse than no slot — skip this
+  // round and let the 500ms re-assert retry once the layout settles.
+  if (Math.abs(host.getBoundingClientRect().width - inputWidth) >= 2) {
+    return null;
+  }
+  if (!host.contains(input)) {
+    return null;
+  }
+  if (host.querySelector("[data-history-row-id]")) {
+    return null;
+  }
+  if (host.contains(node)) {
+    // Card already inside the column — fine, positioning below still applies.
+  }
   return { parent: host, before: host.firstChild };
 }
+
 
 export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   useTranslation(goalText);

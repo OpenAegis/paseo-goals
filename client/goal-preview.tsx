@@ -129,12 +129,7 @@ export function GoalStatusPreview({
         </Text>
         <MockBubble theme={theme} own text={t("preview.userMessage")} />
         <MockBubble theme={theme} text={t("preview.assistantMessage")} />
-        {position === "footer" && card ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            {card}
-            <Text style={{ color: theme.colors.accent, fontSize: 9 }}>←</Text>
-          </View>
-        ) : null}
+        {position === "footer" && card ? <View style={{ flexDirection: "row" }}>{card}</View> : null}
       </View>
 
       {/* Pill track */}
@@ -151,38 +146,41 @@ export function GoalStatusPreview({
           backgroundColor: theme.colors.surface1,
         }}
       >
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 9, textTransform: "uppercase", letterSpacing: 0.5 }}>
-          {t("preview.pillTrackLabel")}
-        </Text>
-        {position === "pill" && pill ? (
-          <>
-            {pill}
-            <Text style={{ color: theme.colors.accent, fontSize: 9 }}>←</Text>
-          </>
-        ) : null}
+        {position === "pill" && pill ? pill : null}
+        {/* A second plugin's chip — real tracks rarely hold only one pill. */}
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            backgroundColor: theme.colors.surface2,
+          }}
+        >
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>{t("preview.otherPillLabel")}</Text>
+        </View>
       </View>
 
-      {/* Pinned card: sits between the pill track and the composer, exactly
-          where the fixed-position web hack anchors it in the real client. */}
-      {position === "pinned" && card ? (
-        <View style={{ alignSelf: "stretch" }}>
-          {card}
-          <Text style={{ color: theme.colors.accent, fontSize: 9, marginTop: 2 }}>↑</Text>
-        </View>
-      ) : null}
+      {/* Pinned: in the real client the card is inserted in-flow between the
+          pill track and the input — full composer width, no overlay. */}
+      {position === "pinned" && card ? <View style={{ alignSelf: "stretch" }}>{card}</View> : null}
 
       {/* Composer */}
       <View
         style={{
           borderWidth: 1,
           borderColor: theme.colors.border,
-          borderRadius: 8,
-          paddingHorizontal: 8,
-          paddingVertical: 6,
+          borderRadius: 10,
+          paddingHorizontal: 10,
+          paddingVertical: 8,
+          flexDirection: "row",
+          alignItems: "center",
           backgroundColor: theme.colors.surface2,
         }}
       >
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>{t("preview.composerPlaceholder")}</Text>
+        <Text style={{ flex: 1, color: theme.colors.foregroundMuted, fontSize: 10 }}>{t("preview.composerPlaceholder")}</Text>
+        <Text style={{ color: theme.colors.accent, fontSize: 10 }}>↑</Text>
       </View>
 
     </View>

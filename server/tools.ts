@@ -115,7 +115,7 @@ export const pauseGoalTool = defineAgentTool({
 export const resumeGoalTool = defineAgentTool({
   name: "resume_goal",
   title: "Resume goal",
-  description: "Resume auto-continue for a paused persistent goal. · 恢复已暂停目标的自动续跑。",
+  description: "Resume auto-continue for a paused, completed or blocked persistent goal — progress is kept. · 恢复已暂停/已完成/已受阻目标的自动续跑，进度保留。",
   input: z.object({}),
   async execute(_input, { agent, paseo }) {
     const goal = await resumeGoal(paseo as Paseo, agent.id);
