@@ -19,11 +19,13 @@ export const goalSearchRpc = defineRpc({
   }),
 });
 
+import { goalText } from "../client/i18n";
+
 export const goalAttachmentSource = defineAttachmentSource({
   id: "goal",
-  title: "Goal",
+  title: goalText.message("attachment.title"),
   icon: "Target",
-  pickerTitle: "Attach goal",
-  searchPlaceholder: "Search goals",
+  pickerTitle: goalText.message("attachment.pickerTitle"),
+  searchPlaceholder: goalText.message("attachment.searchPlaceholder"),
   search: goalSearchRpc,
 });

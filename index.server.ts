@@ -75,8 +75,30 @@ export default function contribute(server: PluginServerContext) {
         )
       : goals;
     const rank = (goal: (typeof matched)[number]) => (goal.status === "active" ? 0 : 1);
+    // A non-empty query doubles as goal creation: the first item instructs the
+    // receiving agent to call its add_goal tool. Picker UI strings are
+    // bilingual — the server cannot know the client locale.
+    const createItem = needle
+      ? [
+          {
+            id: "goal-create",
+            identifier: "new",
+            title: `创建目标：${query.trim()} · Create goal: ${query.trim()}`,
+            subtitle: "add_goal",
+            url: "paseo://goal/new",
+            text: [
+              `[goal-command] The user wants you to pursue this objective persistently: "${query.trim()}".`,
+              `Call your add_goal tool with this exact objective now, then start working toward it.`,
+              `用户希望你持续完成这个目标："${query.trim()}"。请立即用 add_goal 工具按原文设定目标，然后开始推进。`,
+            ].join("\n"),
+            resourceType: "goal",
+          },
+        ]
+      : [];
     return {
-      items: matched
+      items: [
+        ...createItem,
+        ...matched
         .sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt))
         .map((goal) => {
           const agent = goal.agentTitle ?? goal.agentId.slice(0, 8);
@@ -95,6 +117,7 @@ export default function contribute(server: PluginServerContext) {
             resourceType: "goal",
           };
         }),
+      ],
     };
   });
 

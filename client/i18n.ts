@@ -36,6 +36,12 @@ export const goalText = defineTranslations({
         sentAsGoal: "🎯 Sent as goal",
         scheduledGoalCreated: "⏱ Scheduled goal created",
       },
+      attachment: {
+        title: "Add a goal",
+        pickerTitle: "Attach or create a goal",
+        searchPlaceholder: "Search goals, or type a new one",
+        createTitle: "Create goal: {query}",
+      },
       buttons: {
         pause: "Pause",
         resume: "Resume",
@@ -137,6 +143,12 @@ export const goalText = defineTranslations({
       captions: {
         sentAsGoal: "🎯 已作为目标发送",
         scheduledGoalCreated: "⏱ 已创建定时目标",
+      },
+      attachment: {
+        title: "添加一个目标",
+        pickerTitle: "附加或创建目标",
+        searchPlaceholder: "搜索目标，或直接输入新目标",
+        createTitle: "创建目标：{query}",
       },
       buttons: {
         pause: "暂停",
