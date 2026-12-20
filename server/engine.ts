@@ -67,6 +67,18 @@ async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText
   const instructions = buildGoalInstructions(goal);
   const messageId = `goal-kickoff:${agentId}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const displayText = `🎯 ${sourceText}`;
+  // instructionsDisplay is a DELIVERY setting, as the settings UI describes:
+  // chip → instructions ride as a chat-history attachment (verbatim bubble);
+  // hidden → nothing extra (the agent picks the protocol up from the first
+  // auto-continue message, which always carries it); inline → appended into
+  // the message text itself.
+  const delivery = settingsSnapshot?.instructionsDisplay ?? "chip";
+  if (delivery === "hidden") {
+    return sendToAgent(paseo, agentId, displayText, { messageId });
+  }
+  if (delivery === "inline") {
+    return sendToAgent(paseo, agentId, `${displayText}\n\n${instructions}`, { messageId });
+  }
   try {
     await paseo.agents.ref(agentId).send(displayText, {
       activeTurnBehavior: "steer",

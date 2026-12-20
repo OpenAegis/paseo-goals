@@ -44,11 +44,9 @@ function useKickoffGoal(agentId: string): Goal | null {
  * The kickoff user message, replaced by the timeline transformer. Always
  * shows the goal badge inline before the verbatim text; `hideGoalPrefix`
  * strips the `/goal ` prefix at display time (the stored text keeps it, so
- * toggling the setting re-renders history either way); `instructionsDisplay`
- * controls what appears below: nothing (hidden), a one-line micro caption
- * (chip), or the full instruction body in muted small print (inline). The
- * instruction text itself is rebuilt from the goal — the agent copy travels
- * as an attachment, never in the bubble.
+ * toggling the setting re-renders history either way). `instructionsDisplay`
+ * is a server-side delivery setting — the only client artifact is the chip
+ * caption marking an attachment-carrying kickoff (chip mode).
  */
 export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffMessageData>) {
   const { t } = useTranslation(goalText);
@@ -119,15 +117,6 @@ export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffM
             // Raw n/max was "0/0" for unlimited goals — nonsense. Use the
             // same counter formatter every other surface does (n/∞).
             value: goal ? (formatNudgeCounter(goal.nudges, goal.maxNudges, "fraction") ?? "?") : "?",
-          })}
-        </Text>
-      ) : null}
-      {settings.instructionsDisplay === "inline" && goal ? (
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15 }}>
-          {t("kickoff.inlineBody", {
-            objective: goal.objective,
-            // maxNudges 0 means unlimited — showing "0" reads as a zero cap.
-            value: goal.maxNudges === 0 ? "∞" : `${goal.maxNudges}`,
           })}
         </Text>
       ) : null}

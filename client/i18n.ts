@@ -98,8 +98,6 @@ export const goalText = defineTranslations({
       },
       kickoff: {
         chipCaption: "carries goal instructions · auto-continue limit {{value}}",
-        inlineBody:
-          'Goal mode: keep working toward "{{objective}}". Each turn end auto-continues until done or the limit ({{value}}). Finish with <goal-complete/>, or <goal-blocked>reason</goal-blocked> if stuck.',
       },
       edit: {
         limitLabel: "Limit",
@@ -227,8 +225,6 @@ export const goalText = defineTranslations({
       },
       kickoff: {
         chipCaption: "已附带目标指令 · 自动续跑上限 {{value}}",
-        inlineBody:
-          "目标模式：持续推进「{{objective}}」。每轮结束后自动续跑，直到完成或达到上限（{{value}} 次）。完成时输出 <goal-complete/>，受阻时输出 <goal-blocked>原因</goal-blocked>。",
       },
       edit: {
         limitLabel: "上限",
