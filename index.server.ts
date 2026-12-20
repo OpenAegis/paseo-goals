@@ -100,22 +100,30 @@ export default function contribute(server: PluginServerContext) {
     // Always-on first row: "add a new goal". The objective is NOT captured
     // here — the user types it in the composer input; this attachment only
     // instructs the agent to read it from the message and call add_goal.
-    const createItem = [
-      {
-        id: "goal-create",
-        identifier: "new",
-        title: zh() ? "添加新目标" : "Add new goal",
-        subtitle: zh() ? "输入目标内容后发送" : "type the objective and send",
-        url: "paseo://goal/new",
-        text: [
-          "[goal-command] This message carries a NEW GOAL the user just typed in their own text.",
-          "Call your add_goal tool now with the objective exactly as the user wrote it in this message, then start working toward it.",
-          "本条消息附带用户刚输入的新目标。请立即用 add_goal 工具，按用户消息原文设定目标，然后开始推进。",
-        ].join("\n"),
-        resourceType: "goal",
-        contextKind: "chat_history",
-      } as never,
-    ];
+    // The picker search query IS the objective: typing in the search box
+    // offers a creation row whose chip already carries the full goal text.
+    // Duplicate picks then attach identical content — no conflicting
+    // instructions, and no "type the objective in the composer" hop. The
+    // generic compose-then-send flow stays available via /goal.
+    const queryObjective = needle.length >= 2 ? query.trim() : null;
+    const createItem = queryObjective
+      ? [
+          {
+            id: `goal-create-${queryObjective}`,
+            identifier: "new",
+            title: zh() ? `创建目标：${queryObjective}` : `Create goal: ${queryObjective}`,
+            subtitle: zh() ? "发送后接收者立即开始推进" : "the receiving agent starts on send",
+            url: "paseo://goal/new",
+            text: [
+              `[goal-command] This message carries a NEW GOAL: "${queryObjective}"`,
+              "Call your add_goal tool now with exactly this objective, then start working toward it.",
+              `本条消息附带新目标：「${queryObjective}」。请立即用 add_goal 工具按此目标设定，然后开始推进。`,
+            ].join("\n"),
+            resourceType: "goal",
+            contextKind: "chat_history",
+          } as never,
+        ]
+      : [];
     return {
       items: [
         ...createItem,
@@ -127,7 +135,7 @@ export default function contribute(server: PluginServerContext) {
             id: goal.agentId,
             identifier: agent,
             title: goal.objective.length > 80 ? `${goal.objective.slice(0, 80)}…` : goal.objective,
-            subtitle: `${goal.status} · ${goal.nudges}/${goal.maxNudges}`,
+            subtitle: `${goal.status} · ${goal.nudges}/${goal.maxNudges === 0 ? "∞" : goal.maxNudges}`,
             url: `paseo://agent/${goal.agentId}`,
             text: [
               `Goal for agent ${agent} (${goal.agentId}):`,
