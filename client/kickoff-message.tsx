@@ -1,50 +1,113 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { useTranslation } from "@getpaseo/plugin/client";
+import { useRpc, useTranslation } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { goalListRpc, type Goal } from "../shared/goal";
 import { goalText } from "./i18n";
+import { settingsSnapshot } from "./settings-cache";
 
 export interface KickoffMessageData {
   text: string;
+  agentId: string;
+}
+
+const GOAL_PREFIX_PATTERN = /^\s*\/goal\s+/;
+
+function useKickoffGoal(agentId: string): Goal | null {
+  const list = useRpc(goalListRpc);
+  const listRef = useRef(list);
+  listRef.current = list;
+  const [goal, setGoal] = useState<Goal | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void listRef
+      .current({})
+      .then((result) => {
+        if (!cancelled) {
+          setGoal(result.goals.find((entry) => entry.agentId === agentId) ?? null);
+        }
+      })
+      .catch(() => {
+        // No goal detail is fine — the badge and text still render.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [agentId]);
+  return goal;
 }
 
 /**
- * The user's kickoff message with the goal badge prepended, replacing the
- * original user_message row via the timeline transformer. Host markdown
- * renders the verbatim text; the badge is a compact inline pill at its start.
+ * The kickoff user message, replaced by the timeline transformer. Always
+ * shows the goal badge inline before the verbatim text; `hideGoalPrefix`
+ * strips the `/goal ` prefix at display time (the stored text keeps it, so
+ * toggling the setting re-renders history either way); `instructionsDisplay`
+ * controls what appears below: nothing (hidden), a one-line micro caption
+ * (chip), or the full instruction body in muted small print (inline). The
+ * instruction text itself is rebuilt from the goal — the agent copy travels
+ * as an attachment, never in the bubble.
  */
 export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffMessageData>) {
   const { t } = useTranslation(goalText);
+  const goal = useKickoffGoal(item.data.agentId);
+  const settings = settingsSnapshot();
+  const text = settings.hideGoalPrefix
+    ? item.data.text.replace(GOAL_PREFIX_PATTERN, "")
+    : item.data.text;
+
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 3,
-          paddingHorizontal: 6,
-          paddingVertical: 1,
-          borderRadius: 999,
-          backgroundColor: theme.colors.surface2,
-          marginTop: 2,
-        }}
-      >
-        <Icon name="Target" size={11} color={theme.colors.accent} />
-        <Text
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+        <View
           style={{
-            color: theme.colors.accent,
-            fontSize: 10,
-            fontWeight: "700",
-            textTransform: "uppercase",
-            letterSpacing: 0.5,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 3,
+            paddingHorizontal: 6,
+            paddingVertical: 1,
+            borderRadius: 999,
+            backgroundColor: theme.colors.surface2,
+            marginTop: 2,
           }}
         >
-          {t("badge.goal")}
+          <Icon name="Target" size={11} color={theme.colors.accent} />
+          <Text
+            style={{
+              color: theme.colors.accent,
+              fontSize: 10,
+              fontWeight: "700",
+              textTransform: "uppercase",
+              letterSpacing: 0.5,
+            }}
+          >
+            {t("badge.goal")}
+          </Text>
+        </View>
+        <View style={{ flex: 1, flexShrink: 1 }}>
+          <Markdown>{text}</Markdown>
+        </View>
+      </View>
+      {settings.sentIndicatorStyle === "caption" ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15, paddingLeft: 4 }}>
+          {t("captions.sentAsGoal")}
         </Text>
-      </View>
-      <View style={{ flex: 1, flexShrink: 1 }}>
-        <Markdown>{item.data.text}</Markdown>
-      </View>
+      ) : null}
+      {settings.instructionsDisplay === "chip" ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10, lineHeight: 14, paddingLeft: 4 }}>
+          {t("kickoff.chipCaption", {
+            value: goal ? `${goal.nudges}/${goal.maxNudges}` : "?",
+          })}
+        </Text>
+      ) : null}
+      {settings.instructionsDisplay === "inline" && goal ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15 }}>
+          {t("kickoff.inlineBody", {
+            objective: goal.objective,
+            value: `${goal.maxNudges}`,
+          })}
+        </Text>
+      ) : null}
     </View>
   );
 }

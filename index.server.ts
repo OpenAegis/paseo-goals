@@ -22,6 +22,7 @@ import {
   goalUpdateRpc,
 } from "./shared/goal";
 import { goalSettings } from "./shared/settings";
+import { goalSearchRpc } from "./shared/attachment";
 
 const LOG_PREFIX = "[goal-command]";
 
@@ -60,6 +61,40 @@ export default function contribute(server: PluginServerContext) {
 
   server.handle(goalListRpc, async () => {
     return { goals: await listAllGoals() };
+  });
+
+  server.handle(goalSearchRpc, async ({ query }) => {
+    const goals = await listAllGoals();
+    const needle = query.trim().toLowerCase();
+    const matched = needle
+      ? goals.filter(
+          (goal) =>
+            goal.objective.toLowerCase().includes(needle) ||
+            (goal.agentTitle ?? "").toLowerCase().includes(needle),
+        )
+      : goals;
+    const rank = (goal: (typeof matched)[number]) => (goal.status === "active" ? 0 : 1);
+    return {
+      items: matched
+        .sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt))
+        .map((goal) => {
+          const agent = goal.agentTitle ?? goal.agentId.slice(0, 8);
+          return {
+            id: goal.agentId,
+            identifier: agent,
+            title: goal.objective.length > 80 ? `${goal.objective.slice(0, 80)}…` : goal.objective,
+            subtitle: `${goal.status} · ${goal.nudges}/${goal.maxNudges}`,
+            url: `paseo://agent/${goal.agentId}`,
+            text: [
+              `Goal for agent ${agent} (${goal.agentId}):`,
+              `objective: ${goal.objective}`,
+              `status: ${goal.status}`,
+              `progress: auto-continue ${goal.nudges}/${goal.maxNudges}`,
+            ].join("\n"),
+            resourceType: "goal",
+          };
+        }),
+    };
   });
 
   server.handle(goalScheduleRpc, async (input, { paseo }) => {

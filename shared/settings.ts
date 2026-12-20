@@ -11,10 +11,12 @@ export const goalSettingsSchema = z.object({
   instructionsDisplay: z.enum(["chip", "hidden", "inline"]).default("chip"),
   /**
    * Where per-agent goal status surfaces in the chat. `pill` (default) anchors
-   * in the composer track — between the input and the pills — at every scroll
-   * position; `footer` renders at the tail of the scrolling transcript.
+   * in the composer track at every scroll position; `pinned` overlays the
+   * single-line card fixed above the composer (web only, CSS fixed-position
+   * hack; native falls back to the footer placement); `footer` renders at the
+   * tail of the scrolling transcript.
    */
-  statusPosition: z.enum(["footer", "pill"]).default("pill"),
+  statusPosition: z.enum(["footer", "pill", "pinned"]).default("pill"),
   /**
    * Hide the `/goal` command prefix in the kickoff bubble. true = args verbatim
    * (no prefix); false = full `/goal <args>` text.

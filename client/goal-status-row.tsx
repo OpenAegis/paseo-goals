@@ -9,6 +9,7 @@ import { STATUS_ICON } from "./goal-footer";
 type Theme = {
   colors: {
     surface0: string;
+    surface1: string;
     surface2: string;
     border: string;
     foreground: string;

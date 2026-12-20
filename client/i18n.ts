@@ -58,6 +58,7 @@ export const goalText = defineTranslations({
           "Pill anchors in the composer track at every scroll position; the footer card sits at the tail of the transcript, so it can sit high in a short chat.",
         positionFooter: "Chat footer card",
         positionPill: "Composer pill",
+        positionPinned: "Pinned above composer",
         hideGoalPrefixLabel: "Hide /goal prefix",
         hideGoalPrefixHint:
           "On: the kickoff bubble shows only your arguments. Off: the full /goal <args> text.",
@@ -70,9 +71,19 @@ export const goalText = defineTranslations({
       badge: {
         goal: "goal",
       },
+      kickoff: {
+        chipCaption: "carries goal instructions · auto-continue limit {{value}}",
+        inlineBody:
+          'Goal mode: keep working toward "{{objective}}". Each turn end auto-continues until done or the limit ({{value}}). Finish with <goal-complete/>, or <goal-blocked>reason</goal-blocked> if stuck.',
+      },
       preview: {
         title: "Preview",
         objective: "Publish the goal plugin",
+        transcriptLabel: "messages",
+        pillTrackLabel: "pills",
+        composerPlaceholder: "Message the agent…",
+        userMessage: "/goal publish the plugin",
+        assistantMessage: "Working on it — building and verifying now…",
         footerHint: "How the footer card looks at the bottom of the chat:",
         pillHint: "How the pill looks above the composer:",
       },
@@ -145,6 +156,7 @@ export const goalText = defineTranslations({
           "胶囊在任何滚动位置都锚定在输入框上方；底部卡片位于消息流末尾，聊天内容短时位置可能偏高。",
         positionFooter: "对话底部卡片",
         positionPill: "输入框胶囊",
+        positionPinned: "固定在输入框上方",
         hideGoalPrefixLabel: "隐藏 /goal 前缀",
         hideGoalPrefixHint:
           "开启：气泡只显示参数原文。关闭：显示完整 /goal <参数> 文本。",
@@ -157,9 +169,19 @@ export const goalText = defineTranslations({
       badge: {
         goal: "目标",
       },
+      kickoff: {
+        chipCaption: "已附带目标指令 · 自动续跑上限 {{value}}",
+        inlineBody:
+          "目标模式：持续推进「{{objective}}」。每轮结束后自动续跑，直到完成或达到上限（{{value}} 次）。完成时输出 <goal-complete/>，受阻时输出 <goal-blocked>原因</goal-blocked>。",
+      },
       preview: {
         title: "预览",
         objective: "发布 goal 插件",
+        transcriptLabel: "消息区",
+        pillTrackLabel: "胶囊轨",
+        composerPlaceholder: "给代理发消息…",
+        userMessage: "/goal 发布 goal 插件",
+        assistantMessage: "正在处理 —— 构建和验证中…",
         footerHint: "对话底部状态卡效果：",
         pillHint: "输入框上方胶囊效果：",
       },

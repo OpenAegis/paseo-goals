@@ -15,7 +15,7 @@ import { latestOutputText } from "./inspect";
 import { buildContinueMessage, buildGoalInstructions, buildScheduledPrompt } from "./messages";
 import { getGoal, listGoals, putGoal, removeGoal } from "./state";
 import type { PluginSettings } from "@getpaseo/plugin/server";
-import type { goalSettingsSchema, InstructionsDisplay } from "../shared/settings";
+import type { goalSettingsSchema } from "../shared/settings";
 
 const LOG_PREFIX = "[goal-command]";
 const OBJECTIVE_LIMIT = 4000;
@@ -27,20 +27,6 @@ export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>):
   settingsHandle = settings;
 }
 
-async function readInstructionsDisplay(): Promise<InstructionsDisplay> {
-  if (!settingsHandle) {
-    return "chip";
-  }
-  try {
-    const state = await settingsHandle.read();
-    if (state.status === "ready") {
-      return state.values.instructionsDisplay;
-    }
-  } catch (error) {
-    console.error(`${LOG_PREFIX} settings read failed: ${String(error)}`);
-  }
-  return "chip";
-}
 
 type Paseo = PluginHandlerContext["paseo"];
 
@@ -69,30 +55,20 @@ async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?
 }
 
 /**
- * Kickoff send: user's verbatim `/goal ...` line is the bubble text. The goal
- * instructions travel per the plugin settings — as a text/plain attachment
- * ("chip"), appended inline ("inline"), or not at all ("hidden"). Hosts that
- * reject attachments (older daemon/provider) fall back to the plain sourceText
- * send; the agent still learns the marker protocol from the first continue
- * message, which always carries it.
+ * Kickoff send: the user's verbatim text is the message body; the full goal
+ * instructions always travel as a text/plain attachment (the agent input —
+ * attachments render no bubble UI). `instructionsDisplay` only controls how
+ * the timeline transformer renders the row, never what is sent. The send
+ * carries `messageId: goal-kickoff:<agentId>` so the transformer matches the
+ * row synchronously, without any client-side index.
  */
-async function sendKickoff(
-  paseo: Paseo,
-  agentId: string,
-  goal: Goal,
-  sourceText: string,
-  display: InstructionsDisplay,
-): Promise<boolean> {
+async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText: string): Promise<boolean> {
   const instructions = buildGoalInstructions(goal);
-  if (display === "inline") {
-    return sendToAgent(paseo, agentId, `${sourceText}\n\n${instructions}`);
-  }
-  if (display === "hidden") {
-    return sendToAgent(paseo, agentId, sourceText);
-  }
+  const messageId = `goal-kickoff:${agentId}`;
   try {
     await paseo.agents.ref(agentId).send(sourceText, {
       activeTurnBehavior: "steer",
+      messageId,
       attachments: [
         {
           type: "text",
@@ -108,7 +84,7 @@ async function sendKickoff(
     console.error(
       `${LOG_PREFIX} attachment send rejected agent=${agentId}: ${String(error)}; falling back to plain message`,
     );
-    return sendToAgent(paseo, agentId, sourceText);
+    return sendToAgent(paseo, agentId, sourceText, { messageId });
   }
 }
 
@@ -117,7 +93,7 @@ export interface SetGoalInput {
   agentTitle?: string;
   objective: string;
   maxNudges?: number;
-  /** Verbatim `/goal` arguments (no command prefix) sent as the bubble text. */
+  /** Verbatim user input including the `/goal` prefix. */
   sourceText: string;
 }
 
@@ -150,8 +126,7 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     objective,
     maxNudges: goal.maxNudges,
   });
-  const display = await readInstructionsDisplay();
-  const sent = await sendKickoff(paseo, goal.agentId, goal, input.sourceText, display);
+  const sent = await sendKickoff(paseo, goal.agentId, goal, input.sourceText);
   if (!sent) {
     await appendGoalItem(paseo, goal.agentId, {
       phase: "notice",

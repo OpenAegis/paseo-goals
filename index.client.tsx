@@ -22,10 +22,9 @@ import { GoalFooter } from "./client/goal-footer";
 import { GoalPillItem } from "./client/goal-pill";
 import { GoalSettingsScreen } from "./client/goal-settings-screen";
 import { KickoffMessage } from "./client/kickoff-message";
-import { useKickoffIndex, lookupKickoff } from "./client/kickoff-index";
-import { settingsSnapshot } from "./client/settings-cache";
 import { goalText } from "./client/i18n";
 import { z } from "zod";
+import { goalAttachmentSource } from "./shared/attachment";
 
 const SCREEN_ID = "goal-command";
 
@@ -47,9 +46,7 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
           agentTitle,
           objective: command.objective,
           maxNudges: command.maxNudges,
-          sourceText: settingsSnapshot().hideGoalPrefix
-            ? context.args.trim()
-            : `/goal ${context.args.trim()}`,
+          sourceText: `/goal ${context.args.trim()}`,
         });
         return;
       case "schedule":
@@ -118,6 +115,8 @@ export default function contribute(client: PluginClientContext) {
     Component: GoalsSidebarItem,
   });
 
+  client.addAttachmentSource(goalAttachmentSource);
+
   client.addSettingsScreen({
     id: "goal-settings",
     title: goalText.message("settings.title"),
@@ -143,10 +142,8 @@ export default function contribute(client: PluginClientContext) {
     id: "goal-kickoff-badge",
     query: { itemType: "user_message" },
     transform({ item }) {
-      if (settingsSnapshot().sentIndicatorStyle !== "badge") {
-        return undefined;
-      }
-      if (!lookupKickoff(item.text)) {
+      const messageId = item.messageId ?? "";
+      if (!messageId.startsWith("goal-kickoff:")) {
         return undefined;
       }
       return {
@@ -155,7 +152,7 @@ export default function contribute(client: PluginClientContext) {
             type: "plugin",
             kind: "goal-kickoff",
             version: 1,
-            data: { text: item.text },
+            data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length) },
           },
         ],
       };
@@ -165,7 +162,7 @@ export default function contribute(client: PluginClientContext) {
   client.addTimelineRenderer({
     kind: "goal-kickoff",
     version: 1,
-    schema: z.object({ text: z.string() }),
+    schema: z.object({ text: z.string(), agentId: z.string() }),
     Component: KickoffMessage,
   });
 

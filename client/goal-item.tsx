@@ -5,7 +5,6 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { GoalItemData, GoalItemPhase } from "../shared/goal";
 import { goalText } from "./i18n";
-import { settingsSnapshot } from "./settings-cache";
 
 type PhaseTone = "accent" | "success" | "warning" | "danger" | "muted";
 type CaptionKey = "captions.sentAsGoal" | "captions.scheduledGoalCreated";
@@ -116,8 +115,10 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
         : null;
 
   if (meta.caption) {
-    // The transformer badged the kickoff message instead; don't double-indicate.
-    if (data.phase === "set" && settingsSnapshot().sentIndicatorStyle === "badge") {
+    // Kickoff rows are replaced by the transformer, which renders its own
+    // indicator (badge and/or caption) — suppress the timeline caption for
+    // the set phase entirely.
+    if (data.phase === "set") {
       return null;
     }
     return (

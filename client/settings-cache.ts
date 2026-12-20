@@ -15,6 +15,12 @@ let current: GoalSettings = {
   sentIndicatorStyle: "badge",
 };
 
+/**
+ * `hideGoalPrefix` is display-layer only: the stored kickoff text always
+ * includes `/goal`, so the transformer strips or keeps it per the live
+ * setting. Kept here for the transformer's synchronous read.
+ */
+
 export function syncSettingsCache(values: GoalSettings): void {
   current = values;
 }

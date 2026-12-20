@@ -11,7 +11,6 @@ import { goalText } from "./i18n";
 import { useAgentGoal } from "./use-agent-goal";
 import { GoalStatusRow } from "./goal-status-row";
 import { STATUS_ICON } from "./goal-footer";
-import { useKickoffIndex } from "./kickoff-index";
 import { syncSettingsCache } from "./settings-cache";
 
 function GoalPopover({ agentId, theme }: PluginComposerPillPopoverProps) {
@@ -46,7 +45,6 @@ export function GoalPillItem({ agentId, openPopover }: PluginComposerPillItemPro
   if (settings.status === "ready") {
     syncSettingsCache(settings.values);
   }
-  useKickoffIndex();
   const state = useAgentGoal(agentId);
 
   if (!agentId) {

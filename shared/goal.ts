@@ -66,7 +66,7 @@ export const goalSetRpc = defineRpc({
     agentTitle: z.string().optional(),
     objective: z.string(),
     maxNudges: z.number().int().min(1).max(100).optional(),
-    /** The user's verbatim `/goal` arguments (no command prefix) echoed to the agent as the bubble text. */
+    /** The user's verbatim input including the `/goal` prefix; `hideGoalPrefix` is display-layer only. */
     sourceText: z.string().min(1),
   }),
   output: goalResultSchema,
