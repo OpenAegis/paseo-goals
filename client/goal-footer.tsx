@@ -16,32 +16,6 @@ export const STATUS_ICON: Record<GoalStatus, string> = {
   blocked: "OctagonAlert",
 };
 
-/**
- * HACK: fixed positioning needs pixel geometry, which React Native's layout
- * system does not expose. The card anchors to our own composer pill's DOM
- * node: the host renders every pill item with
- * `data-testid="plugin-composer-pill-<pluginId>-<itemId>"`, which survives
- * build minification. The card sits at the pill track's bottom edge — exactly
- * between the track and the queued-messages/input region. When the pill is
- * absent (hidden because the position isn't `pill`, or the user never set a
- * goal in it yet) the fallback anchors to the composer input root. Measured
- * once per frame resize via ResizeObserver + window listeners. Native clients
- * don't evaluate this (the position falls back to the in-flow footer there).
- */
-/**
- * Pinned rendering: the card stays at its React-owned position inside the
- * footer container and visually floats via `position: fixed` — the node
- * never moves in the DOM, so React's commit never conflicts with it. Every
- * DOM-reparenting variant crashed in production (`removeChild` on nodes
- * React no longer owned) and leaked dead duplicate cards; this approach has
- * no DOM writes at all. Measured live in the host: no ancestor applies
- * transform/filter/contain, so fixed coordinates are viewport-true.
- *
- * Position: right above the message input, at the input's width. The input
- * root is `data-testid="message-input-root"` inside this pane. Scoped per
- * pane via ancestor climbing for split-view.
- */
-
 interface ComposerColumn {
   parent: HTMLElement;
   before: Node | null;
@@ -49,8 +23,7 @@ interface ComposerColumn {
 
 /**
  * Locates the composer column: the input root's highest narrow (input-width)
- * ancestor free of timeline rows. Identical to the pre-fixed insertion
- * geometry — the column is where in-flow rows (pill track excluded) live.
+ * ancestor free of timeline rows.
  */
 function composerColumn(node: HTMLElement): ComposerColumn | null {
   let input: Element | null = null;
@@ -190,10 +163,9 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   };
 
   // The card NEVER unmounts while the footer item lives: hiding with
-  // display:none keeps the host node alive, so React never re-creates it and
-  // the DOM insertion trick cannot leak dead copies. Without this, any
-  // goal-appearance toggle orphaned the moved node — and the orphan's
-  // buttons are dead, which is how Pause clicks vanished.
+  // display:none keeps the host node identity stable, so React never
+  // re-creates it — re-creation was the trigger for every dead-duplicate
+  // failure the earlier DOM-moving design suffered.
   return (
     <View
       ref={cardRef}
