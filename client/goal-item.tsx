@@ -1,38 +1,36 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { useTranslation } from "@getpaseo/plugin/client";
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import type { GoalItemData, GoalItemPhase, GoalStatus } from "../shared/goal";
+import type { GoalItemData, GoalItemPhase } from "../shared/goal";
+import { goalText } from "./i18n";
+
+type PhaseTone = "accent" | "success" | "warning" | "danger" | "muted";
+type CaptionKey = "captions.sentAsGoal" | "captions.scheduledGoalCreated";
 
 interface PhaseMeta {
-  label: string;
-  tone: "accent" | "success" | "warning" | "danger" | "muted";
+  tone: PhaseTone;
   /** Render as a one-line caption under the message instead of a card. */
-  caption?: string;
+  caption?: CaptionKey;
 }
 
 const PHASE_META: Record<GoalItemPhase, PhaseMeta> = {
-  set: { label: "Goal set · 目标已设置", tone: "accent", caption: "🎯 已作为目标发送 · Sent as goal" },
-  status: { label: "Goal status · 目标状态", tone: "accent" },
-  nudge: { label: "Auto-continue · 自动续跑", tone: "warning" },
-  complete: { label: "Goal complete · 目标已完成", tone: "success" },
-  blocked: { label: "Goal blocked · 目标受阻", tone: "danger" },
-  paused: { label: "Goal paused · 目标已暂停", tone: "warning" },
-  resumed: { label: "Goal resumed · 目标已恢复", tone: "accent" },
-  cleared: { label: "Goal cleared · 目标已清除", tone: "muted" },
-  failed: { label: "Turn failed · 轮次失败", tone: "danger" },
-  limit: { label: "Limit reached · 已达上限", tone: "danger" },
-  scheduled: { label: "Scheduled · 已创建定时", tone: "accent", caption: "⏱ 已创建定时目标 · Scheduled goal created" },
-  notice: { label: "Notice · 提示", tone: "muted" },
-};
-
-const STATUS_LABEL: Record<GoalStatus, string> = {
-  active: "active · 进行中",
-  paused: "paused · 已暂停",
-  completed: "completed · 已完成",
-  blocked: "blocked · 受阻",
+  set: { tone: "accent", caption: "captions.sentAsGoal" },
+  status: { tone: "accent" },
+  nudge: { tone: "warning" },
+  complete: { tone: "success" },
+  blocked: { tone: "danger" },
+  paused: { tone: "warning" },
+  resumed: { tone: "accent" },
+  cleared: { tone: "muted" },
+  failed: { tone: "danger" },
+  limit: { tone: "danger" },
+  scheduled: { tone: "accent", caption: "captions.scheduledGoalCreated" },
+  notice: { tone: "muted" },
 };
 
 export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>) {
+  const { t } = useTranslation(goalText);
   const data = item.data;
   const meta = PHASE_META[data.phase];
   const tone = {
@@ -101,7 +99,7 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
     return (
       <View style={styles.captionRow}>
         <View style={styles.captionDot} />
-        <Text style={styles.captionText}>{meta.caption}</Text>
+        <Text style={styles.captionText}>{t(meta.caption)}</Text>
         {objective ? <Text style={styles.captionObjective} numberOfLines={1}>· {objective}</Text> : null}
       </View>
     );
@@ -109,7 +107,7 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
 
   const detailParts: string[] = [];
   if (data.status) {
-    detailParts.push(STATUS_LABEL[data.status]);
+    detailParts.push(t(`status.${data.status}`));
   }
   if (data.reason) {
     detailParts.push(data.reason);
@@ -118,8 +116,10 @@ export function GoalItem({ item, theme }: PluginTimelineItemProps<GoalItemData>)
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.label}>{meta.label}</Text>
-        {counter ? <Text style={styles.counter}>auto-continue {counter}</Text> : null}
+        <Text style={styles.label}>{t(`phase.${data.phase}.label`)}</Text>
+        {counter ? (
+          <Text style={styles.counter}>{t("common.autoContinue", { value: counter })}</Text>
+        ) : null}
       </View>
       {data.objective ? (
         <Text style={styles.objective} numberOfLines={3}>

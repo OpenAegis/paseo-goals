@@ -1,5 +1,5 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc, useTranslation } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import {
@@ -8,22 +8,13 @@ import {
   goalPauseRpc,
   goalResumeRpc,
   type Goal,
-  type GoalStatus,
 } from "../shared/goal";
+import { goalText } from "./i18n";
 
 const POLL_INTERVAL_MS = 4000;
 
-const STATUS_LABEL: Record<GoalStatus, string> = {
-  active: "active",
-  paused: "paused",
-  completed: "completed",
-  blocked: "blocked",
-};
-
-const HEADER_HINT =
-  "Goals keep working across turns. Start one in any agent with /goal <objective>, or schedule a recurring one with /goal --every 30m <objective>.";
-
 export function GoalScreen({ theme, layout, navigation }: PluginScreenProps) {
+  const { t } = useTranslation(goalText);
   const list = useRpc(goalListRpc);
   const pause = useRpc(goalPauseRpc);
   const resume = useRpc(goalResumeRpc);
@@ -87,7 +78,7 @@ export function GoalScreen({ theme, layout, navigation }: PluginScreenProps) {
       contentContainerStyle={{ padding, gap: 12 }}
     >
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13, lineHeight: 18 }}>
-        {HEADER_HINT}
+        {t("screen.headerHint")}
       </Text>
 
       {error ? (
@@ -95,10 +86,12 @@ export function GoalScreen({ theme, layout, navigation }: PluginScreenProps) {
       ) : null}
 
       {goals === null ? (
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>Loading goals…</Text>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>
+          {t("screen.loading")}
+        </Text>
       ) : goals.length === 0 ? (
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>
-          No goals yet. Goals are stored per agent on this host.
+          {t("screen.empty")}
         </Text>
       ) : (
         goals.map((goal) => (
@@ -131,6 +124,7 @@ interface GoalRowProps {
 }
 
 function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: GoalRowProps) {
+  const { t } = useTranslation(goalText);
   const agentTitle = goal.agentTitle ?? goal.agentId.slice(0, 8);
   const statusColor =
     goal.status === "active"
@@ -167,7 +161,7 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
           {agentTitle}
         </Text>
         <Text style={{ color: statusColor, fontSize: 12, fontWeight: "600" }}>
-          {STATUS_LABEL[goal.status]}
+          {t(`status.${goal.status}`)}
         </Text>
       </View>
 
@@ -176,21 +170,21 @@ function GoalRow({ goal, theme, busy, onPause, onResume, onClear, onOpen }: Goal
       </Text>
 
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-        auto-continue {goal.nudges}/{goal.maxNudges}
+        {t("common.autoContinue", { value: `${goal.nudges}/${goal.maxNudges}` })}
         {goal.blockedReason ? ` · ${goal.blockedReason}` : ""}
         {goal.pausedReason ? ` · ${goal.pausedReason}` : ""}
       </Text>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {goal.status === "active" ? (
-          <ActionButton label="Pause" theme={theme} disabled={busy} onPress={onPause} />
+          <ActionButton label={t("buttons.pause")} theme={theme} disabled={busy} onPress={onPause} />
         ) : null}
         {goal.status === "paused" ? (
-          <ActionButton label="Resume" theme={theme} disabled={busy} onPress={onResume} />
+          <ActionButton label={t("buttons.resume")} theme={theme} disabled={busy} onPress={onResume} />
         ) : null}
-        <ActionButton label="Clear" theme={theme} disabled={busy} onPress={onClear} />
+        <ActionButton label={t("buttons.clear")} theme={theme} disabled={busy} onPress={onClear} />
         {onOpen ? (
-          <ActionButton label="Open agent" theme={theme} disabled={false} onPress={onOpen} />
+          <ActionButton label={t("buttons.openAgent")} theme={theme} disabled={false} onPress={onOpen} />
         ) : null}
       </View>
     </View>

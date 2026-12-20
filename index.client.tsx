@@ -3,6 +3,7 @@ import type {
   PluginClientContext,
   PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
+import { useTranslation } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { GOAL_ITEM_KIND, GOAL_ITEM_VERSION, goalItemDataSchema } from "./shared/goal";
 import {
@@ -17,6 +18,7 @@ import {
 import { parseGoalCommand } from "./shared/parse";
 import { GoalItem } from "./client/goal-item";
 import { GoalScreen } from "./client/goal-screen";
+import { goalText } from "./client/i18n";
 
 const SCREEN_ID = "goal-command";
 
@@ -69,10 +71,11 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
 }
 
 function GoalsSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
+  const { t } = useTranslation(goalText);
   return (
     <SidebarRow
       icon="Target"
-      label="Goals"
+      label={t("command.sidebarLabel")}
       active={currentScreen?.screenId === SCREEN_ID}
       onPress={() => openScreen({ screenId: SCREEN_ID })}
     />
@@ -80,7 +83,11 @@ function GoalsSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps)
 }
 
 export default function contribute(client: PluginClientContext) {
-  client.addScreen({ id: SCREEN_ID, title: "Goals", Component: GoalScreen });
+  client.addScreen({
+    id: SCREEN_ID,
+    title: goalText.message("command.screenTitle"),
+    Component: GoalScreen,
+  });
 
   client.addTimelineRenderer({
     kind: GOAL_ITEM_KIND,
@@ -91,18 +98,21 @@ export default function contribute(client: PluginClientContext) {
 
   client.addSlashCommand({
     name: "goal",
-    description: "Set a persistent goal for this agent, or schedule a recurring one",
-    argumentHint:
-      "<objective> | status | pause | resume | clear | --max=N <objective> | --every 30m [--cron expr] [--name n] [--provider p] [--cwd d] [--max-runs n] [--expires-in d] <objective>",
+    description: goalText.message("command.description"),
+    argumentHint: goalText.message("command.argumentHint"),
     context: "agent",
     onSubmit: submitGoalCommand,
   });
 
-  client.addSidebarHeaderItem({ id: SCREEN_ID, title: "Goals", Component: GoalsSidebarItem });
+  client.addSidebarHeaderItem({
+    id: SCREEN_ID,
+    title: goalText.message("command.sidebarLabel"),
+    Component: GoalsSidebarItem,
+  });
 
   client.addCommandCenterItem({
     id: SCREEN_ID,
-    title: "Goals",
+    title: goalText.message("command.commandCenterTitle"),
     icon: "Target",
     keywords: ["goal", "goals", "objective", "target", "schedule"],
     context: "global",
