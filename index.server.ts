@@ -20,6 +20,7 @@ import {
   goalSetRpc,
   goalStatusRpc,
   goalUpdateRpc,
+  goalLocaleRpc,
 } from "./shared/goal";
 import { goalSettings } from "./shared/settings";
 import { goalSearchRpc } from "./shared/attachment";
@@ -27,8 +28,26 @@ import { GOAL_AGENT_TOOLS } from "./server/tools";
 
 const LOG_PREFIX = "[goal-command]";
 
+// Server-rendered picker rows need a language, but the RPC context carries no
+// locale. Clients report theirs once; `auto` mode persists the first report,
+// a forced zh/en in settings always wins.
+let autoLocale: "zh" | "en" | null = null;
+let settingsLang: "auto" | "zh" | "en" = "auto";
+const zh = () => (settingsLang === "auto" ? (autoLocale ?? "en") : settingsLang) === "zh";
+
 export default function contribute(server: PluginServerContext) {
-  initEngine(server.registerSettings(goalSettings));
+  const settings = server.registerSettings(goalSettings);
+  initEngine(settings);
+  settings.subscribe((state) => {
+    if (state.status === "ready") {
+      settingsLang = state.values.language;
+    }
+  });
+  void settings.read().then((state) => {
+    if (state.status === "ready") {
+      settingsLang = state.values.language;
+    }
+  });
 
   server.handle(goalSetRpc, async (input, { paseo }) => {
     const goal = await setGoal(paseo, input);
@@ -85,8 +104,8 @@ export default function contribute(server: PluginServerContext) {
       {
         id: "goal-create",
         identifier: "new",
-        title: "添加新目标 · Add new goal",
-        subtitle: "add_goal",
+        title: zh() ? "添加新目标" : "Add new goal",
+        subtitle: zh() ? "输入目标内容后发送" : "type the objective and send",
         url: "paseo://goal/new",
         text: [
           "[goal-command] This message carries a NEW GOAL the user just typed in their own text.",
@@ -120,6 +139,14 @@ export default function contribute(server: PluginServerContext) {
         }),
       ],
     };
+  });
+
+  server.handle(goalLocaleRpc, async ({ locale }) => {
+    // Detect once, then persist — later reports don't churn the picker language.
+    if (autoLocale === null) {
+      autoLocale = typeof locale === "string" && locale.toLowerCase().startsWith("zh") ? "zh" : "en";
+    }
+    return { ok: true };
   });
 
   server.handle(goalScheduleRpc, async (input, { paseo }) => {

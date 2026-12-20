@@ -51,6 +51,22 @@ export function GoalSettingsScreen({ theme }: PluginSurfaceProps) {
                 );
               }}
             />
+            <SettingsSelect
+              label={t("settings.languageLabel")}
+              hint={t("settings.languageHint")}
+              value={settings.values.language}
+              options={[
+                { label: t("settings.languageAuto"), value: "auto" },
+                { label: "中文", value: "zh" },
+                { label: "English", value: "en" },
+              ]}
+              onValueChange={(value) => {
+                void settings.save(
+                  { ...settings.values, language: value },
+                  settings["revision"],
+                );
+              }}
+            />
             <SettingsSwitch
               label={t("settings.hideGoalPrefixLabel")}
               hint={t("settings.hideGoalPrefixHint")}

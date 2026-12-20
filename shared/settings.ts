@@ -28,6 +28,11 @@ export const goalSettingsSchema = z.object({
    * small caption line below the bubble.
    */
   sentIndicatorStyle: z.enum(["badge", "caption"]).default("badge"),
+  /**
+   * Language for server-rendered picker rows: `auto` follows the first
+   * client-reported locale (persisted), or force Chinese/English.
+   */
+  language: z.enum(["auto", "zh", "en"]).default("auto"),
 });
 
 export const goalSettings = defineSettings({

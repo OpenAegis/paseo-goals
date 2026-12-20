@@ -13,6 +13,7 @@ let current: GoalSettings = {
   statusPosition: "pill",
   hideGoalPrefix: true,
   sentIndicatorStyle: "badge",
+  language: "auto",
 };
 
 /**

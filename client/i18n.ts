@@ -53,6 +53,9 @@ export const goalText = defineTranslations({
       },
       settings: {
         title: "Goal Command",
+        languageLabel: "Language",
+        languageHint: "Auto follows your app language (detected once); picker rows and server-rendered labels use it.",
+        languageAuto: "Auto-detect",
         instructionsDisplayLabel: "Goal instructions delivery",
         instructionsDisplayHint:
           "How the goal-mode instructions reach the agent. Chip attaches them to your verbatim message; Hidden sends nothing extra (the agent learns the protocol from the first continue message); Inline appends them to the message text.",
@@ -161,6 +164,9 @@ export const goalText = defineTranslations({
       },
       settings: {
         title: "目标命令",
+        languageLabel: "语言",
+        languageHint: "自动跟随应用语言（只检测一次并持久化）；picker 列表与服务端渲染的文案使用此语言。",
+        languageAuto: "自动检测",
         instructionsDisplayLabel: "目标指令投递方式",
         instructionsDisplayHint:
           "目标模式指令如何送达代理。附件：指令作为附件挂在你的原文消息上；隐藏：不发送额外内容（代理从第一条续跑消息中学习协议）；内联：指令直接附加在消息文本中。",

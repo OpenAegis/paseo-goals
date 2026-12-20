@@ -1,13 +1,15 @@
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc, useTranslation } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
 import {
   goalClearRpc,
   goalListRpc,
+  goalLocaleRpc,
   goalPauseRpc,
   goalResumeRpc,
   goalUpdateRpc,
   type Goal,
 } from "../shared/goal";
+import { goalText } from "./i18n";
 
 export const GOAL_POLL_INTERVAL_MS = 4000;
 
@@ -24,6 +26,8 @@ export interface AgentGoalState {
 /** Live goal for one agent, plus lifecycle actions. Refreshes after every action. */
 export function useAgentGoal(agentId: string): AgentGoalState {
   const list = useRpc(goalListRpc);
+  const localeRpc = useRpc(goalLocaleRpc);
+  const { locale } = useTranslation(goalText);
   const pauseRpc = useRpc(goalPauseRpc);
   const resumeRpc = useRpc(goalResumeRpc);
   const clearRpc = useRpc(goalClearRpc);
@@ -32,6 +36,10 @@ export function useAgentGoal(agentId: string): AgentGoalState {
   listRef.current = list;
   const [goal, setGoal] = useState<Goal | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void localeRpc({ locale }).catch(() => {});
+  }, [locale]);
 
   useEffect(() => {
     let cancelled = false;

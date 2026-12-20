@@ -142,3 +142,9 @@ export const goalScheduleRpc = defineRpc({
     error: z.string().nullable(),
   }),
 });
+
+export const goalLocaleRpc = defineRpc({
+  name: "goal.locale",
+  input: z.object({ locale: z.string() }),
+  output: z.object({ ok: z.boolean() }),
+});
