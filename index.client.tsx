@@ -35,8 +35,8 @@ const SCREEN_ID = "goal-command";
  * fullwidth quotes/parens, en uses ASCII. Both require the counter line.
  */
 const CONTINUE_PATTERNS = [
-  /^继续推进目标："[\s\S]*"\n（自动续跑 \d+\/\d+）/,
-  /^Continue toward the goal: "[\s\S]*"\n\(auto-continue \d+\/\d+\)/,
+  /^继续推进目标："[\s\S]*"\n（自动续跑 \d+(?:\/\d+)?）/,
+  /^Continue toward the goal: "[\s\S]*"\n\(auto-continue \d+(?:\/\d+)?\)/,
 ];
 
 function isContinueMessageText(text: string): boolean {
@@ -159,13 +159,22 @@ export default function contribute(client: PluginClientContext) {
     transform({ item }) {
       const messageId = item.messageId ?? "";
       if (messageId.startsWith("goal-kickoff:")) {
+        // The agentId is the 36-char UUID right after the prefix. Anything
+        // that doesn't fit that shape is left untouched instead of producing
+        // a badge with a garbage (or empty) agentId.
+        const kickoffMatch = messageId.match(/^goal-kickoff:([0-9a-f-]{36}):/);
+        if (!kickoffMatch) {
+          return undefined;
+        }
         const result = {
           items: [
             {
               type: "plugin" as const,
               kind: "goal-kickoff",
               version: 1,
-              data: { text: item.text, agentId: messageId.slice("goal-kickoff:".length).split(":")[0] ?? "" },
+              // Strip the 🎯 display prefix the server prepends — the badge
+              // rendering is the prefix's replacement, so it must not double.
+              data: { text: item.text.replace(/^🎯\s+/, ""), agentId: kickoffMatch[1] },
             },
           ],
         };

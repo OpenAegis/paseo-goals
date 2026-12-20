@@ -1,11 +1,12 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { useRpc, useTranslation } from "@getpaseo/plugin/client";
+import { useRpc, useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { goalListRpc, type Goal } from "../shared/goal";
+import { goalSettings } from "../shared/settings";
 import { goalText } from "./i18n";
-import { settingsSnapshot } from "./settings-cache";
+import { settingsSnapshot, syncSettingsCache } from "./settings-cache";
 
 export interface KickoffMessageData {
   text: string;
@@ -51,7 +52,14 @@ function useKickoffGoal(agentId: string): Goal | null {
 export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffMessageData>) {
   const { t } = useTranslation(goalText);
   const goal = useKickoffGoal(item.data.agentId);
-  const settings = settingsSnapshot();
+  // Reactive settings: the module snapshot never re-renders on change, so
+  // hideGoalPrefix/sentIndicatorStyle/instructionsDisplay would freeze at
+  // whatever was cached when this item first mounted.
+  const settingsState = useSettings(goalSettings);
+  if (settingsState.status === "ready") {
+    syncSettingsCache(settingsState.values);
+  }
+  const settings = settingsState.status === "ready" ? settingsState.values : settingsSnapshot();
   const text = settings.hideGoalPrefix
     ? item.data.text.replace(GOAL_PREFIX_PATTERN, "")
     : item.data.text;
@@ -59,37 +67,48 @@ export function KickoffMessage({ item, theme }: PluginTimelineItemProps<KickoffM
   return (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 3,
-            paddingHorizontal: 6,
-            paddingVertical: 1,
-            borderRadius: 999,
-            backgroundColor: theme.colors.surface2,
-            marginTop: 2,
-          }}
-        >
-          <Icon name="Target" size={11} color={theme.colors.accent} />
-          <Text
+        {settings.sentIndicatorStyle === "badge" ? (
+          <View
             style={{
-              color: theme.colors.accent,
-              fontSize: 10,
-              fontWeight: "700",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 3,
+              paddingHorizontal: 6,
+              paddingVertical: 1,
+              borderRadius: 999,
+              backgroundColor: theme.colors.surface2,
+              marginTop: 2,
             }}
           >
-            {t("badge.goal")}
-          </Text>
-        </View>
+            <Icon name="Target" size={11} color={theme.colors.accent} />
+            <Text
+              style={{
+                color: theme.colors.accent,
+                fontSize: 10,
+                fontWeight: "700",
+                textTransform: "uppercase",
+                letterSpacing: 0.5,
+              }}
+            >
+              {t("badge.goal")}
+            </Text>
+          </View>
+        ) : null}
         <View style={{ flex: 1, flexShrink: 1 }}>
           <Markdown>{text}</Markdown>
         </View>
       </View>
       {settings.sentIndicatorStyle === "caption" ? (
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, lineHeight: 15, paddingLeft: 4 }}>
+        <Text
+          style={{
+            color: theme.colors.foregroundMuted,
+            fontSize: 11,
+            lineHeight: 15,
+            paddingRight: 4,
+            textAlign: "right",
+            alignSelf: "stretch",
+          }}
+        >
           {t("captions.sentAsGoal")}
         </Text>
       ) : null}

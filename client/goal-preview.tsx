@@ -105,7 +105,7 @@ export function GoalStatusPreview({
   const pill = goal ? (
     <ComposerPill
       icon={STATUS_ICON[goal.status]}
-      label={`${goal.objective.length > 24 ? `${goal.objective.slice(0, 24)}…` : goal.objective} · ${formatNudgeCounter(goal.nudges, goal.maxNudges)}`}
+      label={`${[...goal.objective].length > 24 ? `${[...goal.objective].slice(0, 24).join("")}…` : goal.objective} · ${formatNudgeCounter(goal.nudges, goal.maxNudges)}`}
       title={goal.objective}
       onPress={() => {}}
     />

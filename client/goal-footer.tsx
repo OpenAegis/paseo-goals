@@ -77,6 +77,9 @@ function useComposerInsertion(ref: { current: unknown }, active: boolean) {
     const interval = window.setInterval(reassert, 500);
     return () => window.clearInterval(interval);
   }, [active]);
+  // The insertion effect depends only on `active`: the 500ms re-assert
+  // interval already covers subtree rebuilds that recreate the node, so
+  // render-bound re-runs (every poll tick, every 4s) were pure churn.
   useEffect(() => {
     if (!active || Platform.OS !== "web" || typeof document === "undefined") {
       return;
@@ -90,13 +93,12 @@ function useComposerInsertion(ref: { current: unknown }, active: boolean) {
     if (!host) {
       return;
     }
-    if (node.parentNode === host.parent && node.nextSibling === host.before) {
-      return;
+    if (node.parentNode !== host.parent || node.nextSibling !== host.before) {
+      if (!originalSlot.current && node.parentElement) {
+        originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
+      }
+      host.parent.insertBefore(node, host.before);
     }
-    if (!originalSlot.current && node.parentElement) {
-      originalSlot.current = { parent: node.parentElement, next: node.nextSibling };
-    }
-    host.parent.insertBefore(node, host.before);
     return () => {
       const slot = originalSlot.current;
       if (slot && node.parentNode !== slot.parent) {
@@ -108,11 +110,27 @@ function useComposerInsertion(ref: { current: unknown }, active: boolean) {
       }
       originalSlot.current = null;
     };
-  });
+  }, [active]);
 }
 
 function insertionSlot(node: HTMLElement): { parent: HTMLElement; before: Node | null } | null {
-  const input = document.querySelector('[data-testid="message-input-root"]');
+  // Split-view safety: `document.querySelector` finds the FIRST composer in
+  // DOM order — agent A's — even when this footer renders in agent B's pane.
+  // The footer subtree lives inside its own agent's chat pane, so climb from
+  // the card node to the lowest ancestor containing a message-input-root and
+  // use that input; fall back to the document-wide query only when no
+  // ancestor has one (detached or unexpected host layout).
+  let input: Element | null = null;
+  for (let ancestor: HTMLElement | null = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    const scoped = ancestor.querySelector('[data-testid="message-input-root"]');
+    if (scoped) {
+      input = scoped;
+      break;
+    }
+  }
+  if (!input) {
+    input = document.querySelector('[data-testid="message-input-root"]');
+  }
   if (!(input instanceof HTMLElement)) {
     return null;
   }

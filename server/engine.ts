@@ -608,11 +608,8 @@ export async function handleTurnEnded(
   }
   const nudged: Goal = { ...reset, nudges: nextNudge };
   await putGoal(nudged);
-  await appendGoalItem(paseo, agentId, {
-    phase: "nudge",
-    objective: goal.objective,
-    nudges: nudged.nudges,
-    maxNudges: nudged.maxNudges,
-  });
+  // No timeline row per nudge — unlimited goals would spam one full row per
+  // turn forever. Progress lives in the composer card/pill; only milestone
+  // events (set/complete/blocked/paused/resumed/limit) earn timeline rows.
   console.log(`${LOG_PREFIX} auto-continue ${nudged.nudges}/${nudged.maxNudges} agent=${agentId}`);
 }
