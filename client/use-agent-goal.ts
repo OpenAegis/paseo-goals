@@ -108,6 +108,11 @@ function subscribe(agentId: string, list: ListFn, notify: (goal: Goal | null | u
       // later must not flash a goal that was cleared in the meantime with
       // live pause/resume buttons until the first poll corrects it.
       entry.goal = undefined;
+      // Delete the entry itself: the Map is keyed per agentId and agents are
+      // unbounded in a long session (archived agents, workspaces browsed
+      // once). Without removal every agent ever viewed leaks a permanent
+      // entry. entryFor re-creates on demand — deletion is free.
+      cache.delete(agentId);
     }
   };
 }
