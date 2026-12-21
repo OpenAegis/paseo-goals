@@ -229,24 +229,62 @@ function applyIndicator(row: HTMLElement): void {
  * survive — matching the server-side scanner's own quoting rules.
  */
 function scrubProtocolTags(row: HTMLElement): void {
+  // Reasons can span line breaks, and markdown rendering splits a paragraph
+  // into several text nodes — a single-node regex never reaches across the
+  // boundary, so multi-line <goal-blocked>…</goal-blocked> survived intact.
+  // The pass runs on the row's concatenated prose text instead: offsets are
+  // mapped back onto the individual nodes, and every character a tag covers
+  // is blanked in its own node. Inline-code spans stay untouched — they are
+  // discussion ABOUT the protocol, exactly like the server-side scanner.
   const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-  const hits: Text[] = [];
+  const nodes: Text[] = [];
   let node: Node | null;
   while ((node = walker.nextNode())) {
     const parent = (node as Text).parentElement;
     if (!parent || parent.closest("code") || parent.closest("[data-goal-injected]")) {
       continue;
     }
-    if (/<goal-(complete|blocked)/.test(node.nodeValue ?? "")) {
-      hits.push(node as Text);
+    nodes.push(node as Text);
+  }
+  if (!nodes.length) {
+    return;
+  }
+  // Join with newlines so cross-node ranges mirror the visual line breaks.
+  const joined = nodes.map((n) => n.nodeValue ?? "").join("\n");
+  if (!/<goal-(complete|blocked)/.test(joined)) {
+    return;
+  }
+  const ranges: Array<[number, number]> = [];
+  for (const re of [/<goal-blocked>[\s\S]*?<\/goal-blocked>/g, /<goal-blocked\/>/g, /<goal-complete\/>/g]) {
+    for (const m of joined.matchAll(re)) {
+      ranges.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
     }
   }
-  for (const text of hits) {
-    text.nodeValue = (text.nodeValue ?? "")
-      .replace(/<goal-blocked>[^<]*<\/goal-blocked>/g, "")
-      .replace(/<goal-blocked\/>/g, "")
-      .replace(/<goal-complete\/>/g, "")
-      .replace(/ {2,}/g, " ");
+  if (!ranges.length) {
+    return;
+  }
+  let offset = 0;
+  for (const text of nodes) {
+    const len = (text.nodeValue ?? "").length;
+    const nodeStart = offset;
+    const nodeEnd = offset + len;
+    offset = nodeEnd + 1; // account for the joining newline
+    let value = text.nodeValue ?? "";
+    let changed = false;
+    for (const [start, end] of ranges) {
+      const overlapStart = Math.max(start, nodeStart);
+      const overlapEnd = Math.min(end, nodeEnd);
+      if (overlapStart >= overlapEnd) {
+        continue;
+      }
+      const localStart = overlapStart - nodeStart;
+      const localEnd = overlapEnd - nodeStart;
+      value = value.slice(0, localStart) + " ".repeat(localEnd - localStart) + value.slice(localEnd);
+      changed = true;
+    }
+    if (changed) {
+      text.nodeValue = value;
+    }
   }
 }
 
