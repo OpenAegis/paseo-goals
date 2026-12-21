@@ -8,11 +8,12 @@ import type { Goal } from "../shared/goal";
  */
 
 const MARKER_INSTRUCTIONS = [
-  "Marker protocol, exactly:",
-  "- When the objective is completely finished, the last line of your final message must be exactly: <goal-complete/>",
-  "- Use <goal-complete/> ONLY when everything is done. Do not use it for partial progress.",
-  "- When you are completely blocked and cannot make any progress without the user, the last line must be exactly: <goal-blocked>short reason</goal-blocked>",
-  "- Use <goal-blocked/> ONLY when truly stuck overall — never for items that are merely waiting while other work continues.",
+  "Completion protocol, exactly:",
+  "- When the objective is completely finished, call your complete_goal tool. NEVER write <goal-complete/> or any similar tag in your message text — tool calls are the only valid hook.",
+  "- Call complete_goal ONLY when everything is done, never for partial progress.",
+  "- When you are completely blocked and cannot make any progress without the user, call your block_goal tool with the reason. NEVER write <goal-blocked> tags in your message text.",
+  "- Call block_goal ONLY when truly stuck overall — never for items that are merely waiting while other work continues.",
+  "- Your visible messages should never contain goal protocol tags of any kind.",
 ].join("\n");
 
 /**

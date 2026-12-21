@@ -21,6 +21,11 @@ export const goalText = defineTranslations({
         sentAsGoal: "Sent as goal",
         badgeLabel: "goal",
       },
+      terminal: {
+        completedTitle: "Goal completed",
+        blockedTitle: "Goal blocked",
+        reasonLabel: "Reason",
+      },
       attachment: {
         title: "Goal",
         pickerTitle: "Attach or create a goal",
@@ -120,6 +125,11 @@ export const goalText = defineTranslations({
       kickoff: {
         sentAsGoal: "已作为目标发送",
         badgeLabel: "目标",
+      },
+      terminal: {
+        completedTitle: "目标已完成",
+        blockedTitle: "目标受阻",
+        reasonLabel: "原因",
       },
       attachment: {
         title: "目标",

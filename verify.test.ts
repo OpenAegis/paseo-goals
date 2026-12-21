@@ -81,6 +81,26 @@ test("truly quoted marker inside complete span still does not complete", () => {
   expect(scanGoalMarkers(out)).toBeNull();
 });
 
+test("mid-message blocked marker does NOT trigger (protocol violation)", () => {
+  // Regression: an agent embedded the tag inside a status paragraph and kept
+  // working — embedding is a protocol violation, the hook must not fire.
+  const out = "巡检中\n<goal-blocked>持续运行中 — 两项待拍板</goal-blocked>，PR 队列等待合并\n下一项继续";
+  expect(scanGoalMarkers(out)).toBeNull();
+});
+
+test("blocked marker must END its line — trailing text disqualifies", () => {
+  const out = "<goal-blocked>need key</goal-blocked> but I found a workaround";
+  expect(scanGoalMarkers(out)).toBeNull();
+});
+
+test("blocked marker ending line still triggers", () => {
+  const m = scanGoalMarkers("work summary\n<goal-blocked>need the deploy key</goal-blocked>");
+  expect(m?.kind).toBe("blocked");
+  if (m?.kind === "blocked") {
+    expect(m.reason).toBe("need the deploy key");
+  }
+});
+
 test("objective starting with 'set' is NOT hijacked", () => {
   // Regression: "/goal set up the deployment" must keep its verb.
   const cmd = parseGoalCommand("set up the deployment pipeline");

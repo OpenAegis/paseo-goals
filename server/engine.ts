@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PluginHandlerContext, PluginTurnOutcome } from "@getpaseo/plugin/server";
+import type { PluginHandlerContext, PluginNotifications, PluginTurnOutcome } from "@getpaseo/plugin/server";
 import { execCommand } from "@getpaseo/plugin/server";
 import type { PaseoAgentSendOptions as SendMessageOptions } from "@getpaseo/client";
 import {
@@ -8,6 +8,7 @@ import {
   GOAL_ITEM_VERSION,
   MAX_CONSECUTIVE_FAILURES,
   type Goal,
+  type GoalItemData,
   type ScheduleSpec,
 } from "../shared/goal";
 import { latestOutputText } from "./inspect";
@@ -25,8 +26,35 @@ let settingsHandle: PluginSettings<typeof goalSettingsSchema> | null = null;
 /** Called once from index.server.ts after registerSettings. */
 let settingsSnapshot: z.infer<typeof goalSettingsSchema> | null = null;
 
-export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>): void {
+let notificationsHandle: PluginNotifications | null = null;
+
+/**
+ * User-visible terminal notification: the chat gets a native notification
+ * row AND the OS notification center gets a card with the status/reason —
+ * without it the user never learns the goal finished (nudge messages are
+ * invisible by design, and the status card sits quietly above the composer).
+ * Fires exactly once per terminal transition.
+ */
+async function notifyTerminal(agentId: string, kind: "completed" | "blocked", objective: string, reason?: string): Promise<void> {
+  if (!notificationsHandle) {
+    return;
+  }
+  try {
+    await notificationsHandle.send({
+      title: kind === "completed" ? "Goal completed" : "Goal blocked",
+      body: kind === "completed" ? objective : `${objective}
+Reason: ${reason ?? "no reason given"}`,
+      key: `goal-terminal:${agentId}:${objective.slice(0, 48)}:${kind}`,
+      open: { type: "agent", agentId },
+    });
+  } catch (error) {
+    console.error(`${LOG_PREFIX} terminal notification failed agent=${agentId}: ${String(error)}`);
+  }
+}
+
+export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>, notifications?: PluginNotifications): void {
   settingsHandle = settings;
+  notificationsHandle = notifications ?? null;
   settings.subscribe((state) => {
     if (state.status === "ready") {
       settingsSnapshot = state.values;
@@ -41,6 +69,20 @@ export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>):
 
 
 type Paseo = PluginHandlerContext["paseo"];
+
+export async function appendGoalItem(paseo: Paseo, agentId: string, data: GoalItemData): Promise<void> {
+  try {
+    await paseo.agents.ref(agentId).timeline.append({
+      type: "plugin",
+      id: randomUUID(),
+      kind: GOAL_ITEM_KIND,
+      version: GOAL_ITEM_VERSION,
+      data: JSON.parse(JSON.stringify(data)),
+    });
+  } catch (error) {
+    console.error(`${LOG_PREFIX} timeline append failed: ${String(error)}`);
+  }
+}
 
 async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?: SendMessageOptions): Promise<boolean> {
   try {
@@ -334,6 +376,58 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
   return { ok: true, id, name, error: null };
 }
 
+/**
+ * Direct lifecycle hooks for the agent-facing tools — the REAL completion
+ * channel. Tools beat text markers: a tool call is structured, unambiguous,
+ * and can never be misquoted or embedded mid-message. The text scanner
+ * remains only as a legacy fallback for goals set before the tools existed.
+ */
+export async function completeGoalByAgent(paseo: Paseo, agentId: string): Promise<Goal | null> {
+  void paseo;
+  const goal = await getGoal(agentId);
+  if (!goal || goal.status !== "active") {
+    return null;
+  }
+  const completed: Goal = { ...goal, status: "completed", completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  await putGoal(completed);
+  void appendGoalItem(paseo, agentId, {
+    phase: "complete",
+    objective: goal.objective,
+    status: "completed",
+    nudges: goal.nudges,
+    maxNudges: goal.maxNudges,
+  });
+  void notifyTerminal(agentId, "completed", goal.objective);
+  console.log(`${LOG_PREFIX} goal completed via tool agent=${agentId}`);
+  return completed;
+}
+
+export async function blockGoalByAgent(paseo: Paseo, agentId: string, reason: string): Promise<Goal | null> {
+  void paseo;
+  const goal = await getGoal(agentId);
+  if (!goal || goal.status !== "active") {
+    return null;
+  }
+  const blocked: Goal = {
+    ...goal,
+    status: "blocked",
+    blockedReason: reason.slice(0, 300) || "no reason given",
+    updatedAt: new Date().toISOString(),
+  };
+  await putGoal(blocked);
+  void appendGoalItem(paseo, agentId, {
+    phase: "blocked",
+    objective: goal.objective,
+    status: "blocked",
+    nudges: goal.nudges,
+    maxNudges: goal.maxNudges,
+    reason: reason.slice(0, 300) || "no reason given",
+  });
+  void notifyTerminal(agentId, "blocked", goal.objective, reason);
+  console.log(`${LOG_PREFIX} goal blocked via tool agent=${agentId} reason="${reason.slice(0, 120)}"`);
+  return blocked;
+}
+
 export type GoalMarker = { kind: "complete" } | { kind: "blocked"; reason: string } | null;
 
 function normalizeMarkerLine(line: string): string {
@@ -386,19 +480,25 @@ export function scanGoalMarkers(output: string): GoalMarker {
     if (markerInsideCodeSpan(line)) {
       continue;
     }
+    // Strict tail semantics, matching the protocol exactly: the marker must
+    // END the line — text after the closing tag means the agent embedded it
+    // mid-message, which is a protocol violation and must NOT trigger the
+    // hook. Field evidence: an agent wrote <goal-blocked> in the middle of
+    // a status paragraph and continued with work items; treating that as a
+    // real block would pause work the agent never intended to stop.
     // Capture the reason from the RAW line: normalization strips every
     // underscore and backtick, which corrupts exactly what technical reasons
-    // carry (API_KEY, config_prod.yaml, file paths). The match is not
-    // end-anchored — trailing emphasis (**<goal-blocked>…</goal-blocked>**)
-    // must not push the capture onto the mutilating normalized fallback.
-    const rawBlocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>/i.exec(line);
+    // carry (API_KEY, config_prod.yaml, file paths). Trailing emphasis
+    // (**<goal-blocked>…</goal-blocked>**) is tolerated via the normalized
+    // fallback but never corrupts the raw capture.
+    const rawBlocked = /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*[*_`~]*\s*$/i.exec(line);
     const normalized = normalizeMarkerLine(line);
     const blocked = rawBlocked ?? /<goal-blocked>([\s\S]*?)<\/goal-blocked>\s*$/i.exec(normalized);
     if (blocked) {
       const reason = blocked[1]!.replace(/^[*_`~\s]+|[*_`~\s]+$/g, "").trim() || "no reason given";
       return { kind: "blocked", reason: reason.slice(0, 300) };
     }
-    if (/(^|\s)<goal-complete\s*\/?>$/.test(normalized)) {
+    if (/(^|\s)<goal-complete\s*\/?>\s*$/.test(normalized)) {
       return { kind: "complete" };
     }
   }
@@ -513,6 +613,7 @@ export async function handleTurnEnded(
   if (marker?.kind === "complete") {
     const completed: Goal = { ...reset, status: "completed", completedAt: now };
     await putGoal(completed);
+    void notifyTerminal(agentId, "completed", goal.objective);
     console.log(`${LOG_PREFIX} goal completed agent=${agentId}`);
     return;
   }
@@ -520,6 +621,7 @@ export async function handleTurnEnded(
   if (marker?.kind === "blocked") {
     const blocked: Goal = { ...reset, status: "blocked", blockedReason: marker.reason };
     await putGoal(blocked);
+    void notifyTerminal(agentId, "blocked", goal.objective, marker.reason);
     console.log(`${LOG_PREFIX} goal blocked agent=${agentId} reason="${marker.reason}"`);
     return;
   }

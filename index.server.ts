@@ -37,7 +37,7 @@ const zh = () => (settingsLang === "auto" ? (autoLocale ?? "en") : settingsLang)
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(goalSettings);
-  initEngine(settings);
+  initEngine(settings, server.notifications);
   settings.subscribe((state) => {
     if (state.status === "ready") {
       settingsLang = state.values.language;

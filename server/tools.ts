@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineAgentTool, type PluginHandlerContext } from "@getpaseo/plugin/server";
-import { clearGoal, pauseGoal, resumeGoal, setGoal, showStatus, updateGoal } from "./engine";
+import { blockGoalByAgent, clearGoal, completeGoalByAgent, pauseGoal, resumeGoal, setGoal, showStatus, updateGoal } from "./engine";
 
 type Paseo = PluginHandlerContext["paseo"];
 
@@ -23,7 +23,7 @@ export const setGoalTool = defineAgentTool({
   name: "add_goal",
   title: "Set goal",
   description:
-    "Set a persistent goal for yourself: you will be auto-continued across turns until you finish it with <goal-complete/> or report <goal-blocked>reason</goal-blocked>. Use when the user asks you to pursue, monitor or complete an objective persistently.",
+    "Set a persistent goal for yourself: you will be auto-continued across turns until you complete it with the complete_goal tool or report blocked with the block_goal tool. Use when the user asks you to pursue, monitor or complete an objective persistently.",
   input: z.object({
     objective: z.string().min(1).describe("The objective to pursue persistently"),
     maxNudges: z
@@ -45,7 +45,7 @@ export const setGoalTool = defineAgentTool({
     }
     return toolResult(
       true,
-      `Goal set (${goal.maxNudges === 0 ? "unlimited" : `limit ${goal.maxNudges}`} auto-continues). Finish with <goal-complete/> or <goal-blocked>reason</goal-blocked>.`,
+      `Goal set (${goal.maxNudges === 0 ? "unlimited" : `limit ${goal.maxNudges}`} auto-continues). When fully done, call complete_goal. If truly stuck overall, call block_goal with the reason.`,
       goal,
     );
   },
@@ -126,8 +126,6 @@ export const resumeGoalTool = defineAgentTool({
   },
 });
 
-export const GOAL_AGENT_TOOLS = [setGoalTool, updateGoalTool, clearGoalTool, goalStatusTool, pauseGoalTool, resumeGoalTool];
-
 import { setGoal as engineSetGoal } from "./engine";
 
 function setGoalNoKickoff(
@@ -136,3 +134,46 @@ function setGoalNoKickoff(
 ) {
   return engineSetGoal(paseo, { ...input, sourceText: "", skipKickoff: true });
 }
+
+export const completeGoalTool = defineAgentTool({
+  name: "complete_goal",
+  title: "Complete goal",
+  description:
+    "Mark your persistent goal as fully achieved. Call ONLY when everything in the objective is done — never for partial progress. This is the hook that ends auto-continuation; do not also write completion tags in your message text.",
+  input: z.object({}),
+  async execute(_input, { agent, paseo }) {
+    const goal = await completeGoalByAgent(paseo as Paseo, agent.id);
+    if (!goal) {
+      return toolResult(false, "No active goal to complete");
+    }
+    return toolResult(true, "Goal completed", goal);
+  },
+});
+
+export const blockGoalTool = defineAgentTool({
+  name: "block_goal",
+  title: "Block goal",
+  description:
+    "Report your persistent goal as blocked: completely stuck, no progress possible without the user. Call ONLY when truly stuck overall — never for items that are merely waiting while other work continues. This is the hook that pauses auto-continuation; do not also write blocked tags in your message text.",
+  input: z.object({
+    reason: z.string().min(1).describe("Why you cannot proceed — what you need from the user"),
+  }),
+  async execute(input, { agent, paseo }) {
+    const goal = await blockGoalByAgent(paseo as Paseo, agent.id, input.reason);
+    if (!goal) {
+      return toolResult(false, "No active goal to block");
+    }
+    return toolResult(true, "Goal blocked", goal);
+  },
+});
+
+export const GOAL_AGENT_TOOLS = [
+  setGoalTool,
+  updateGoalTool,
+  clearGoalTool,
+  goalStatusTool,
+  pauseGoalTool,
+  resumeGoalTool,
+  completeGoalTool,
+  blockGoalTool,
+];

@@ -173,6 +173,46 @@ export default function contribute(client: PluginClientContext) {
     },
   });
 
+  client.addTimelineTransformer({
+    id: "goal-marker-scrub",
+    query: { itemType: "assistant_message" },
+    transform({ item }: { item: { text?: string } & Record<string, unknown> }) {
+      // <goal-complete/> and <goal-blocked>…</goal-blocked> are protocol
+      // control tokens, not user-facing content. The scanner consumes them
+      // server-side; in the chat they are noise — whether correctly placed
+      // at the end or misplaced mid-message by an agent that misread the
+      // protocol. Strip every occurrence and drop the row if nothing
+      // remains.
+      // Markers quoted in inline code are discussion ABOUT the protocol,
+      // not protocol output — the scanner treats them as quotes server-side,
+      // and the display must too. Split on inline code spans and strip only
+      // in the non-code segments.
+      const parts = (item.text ?? "").split(/(`[^`\n]*`)/);
+      let changed = false;
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i]!.startsWith("`")) {
+          continue;
+        }
+        const next = parts[i]!
+          .replace(/<goal-blocked>[\s\S]*?<\/goal-blocked>/g, "")
+          .replace(/<goal-blocked\/>/g, "")
+          .replace(/<goal-complete\/>/g, "");
+        if (next !== parts[i]) {
+          parts[i] = next;
+          changed = true;
+        }
+      }
+      if (!changed) {
+        return undefined;
+      }
+      const scrubbed = parts.join("").replace(/\n{3,}/g, "\n\n").trim();
+      if (!scrubbed) {
+        return { items: [] };
+      }
+      return { items: [{ ...item, text: scrubbed }] };
+    },
+  } as never);
+
   client.addCommandCenterItem({
     id: SCREEN_ID,
     title: goalText.message("command.commandCenterTitle"),
