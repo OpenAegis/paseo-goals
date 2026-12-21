@@ -87,10 +87,30 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
     placeholder.setAttribute("data-goal-card-placeholder", "true");
     placeholder.style.cssText = "width:100%;flex-shrink:0;pointer-events:none;margin-bottom:-2px;";
 
+    // Track every element we flattened so re-anchoring (navigation rebuilds
+    // swap the card's ancestor chain) releases the OLD chain — otherwise
+    // scaffold elements stay z-flattened forever, a slow leak of layout
+    // damage invisible until something else needs the z-index back.
+    const flattened = new Map<HTMLElement, string>();
+    const releaseStale = (node: HTMLElement | null) => {
+      for (const [el, wasZ] of Array.from(flattened)) {
+        // Fresh means: still an ancestor of the card (el.contains(node)) —
+        // anything else left the chain when navigation rebuilt the scaffold.
+        if (node && el.contains(node)) {
+          continue;
+        }
+        if (el.isConnected) {
+          el.style.zIndex = wasZ;
+          el.removeAttribute("data-goal-flattened");
+        }
+        flattened.delete(el);
+      }
+    };
     const apply = () => {
       const raw = ref.current as unknown;
       const node = raw instanceof HTMLElement ? raw : null;
       if (!node) {
+        releaseStale(null);
         return;
       }
       const col = composerColumn(node);
@@ -125,11 +145,13 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       // where z-500 applies globally. Safe here: the chat scaffold and the
       // composer only overlap exactly at the placeholder strip, which is
       // precisely where the card must win; nothing else reorders.
+      releaseStale(node);
       let el = node.parentElement;
       let depth = 0;
       while (el && el !== document.body && depth < 20) {
         const cs = getComputedStyle(el);
-        if (cs.zIndex !== "auto" && !el.hasAttribute("data-goal-flattened")) {
+        if (cs.zIndex !== "auto" && !flattened.has(el)) {
+          flattened.set(el, cs.zIndex);
           el.setAttribute("data-goal-flattened", cs.zIndex);
           el.style.zIndex = "auto";
         }
@@ -149,17 +171,13 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       node.style.top = "";
       node.style.width = "";
       node.style.zIndex = "";
-      // Restore the flattened scaffold ancestors.
-      let el = node.parentElement;
-      let depth = 0;
-      while (el && el !== document.body && depth < 20) {
-        const wasZ = el.getAttribute("data-goal-flattened");
-        if (wasZ !== null) {
+      // Restore every flattened scaffold ancestor, wherever it lives now.
+      for (const [el, wasZ] of Array.from(flattened)) {
+        if (el.isConnected) {
           el.style.zIndex = wasZ;
           el.removeAttribute("data-goal-flattened");
         }
-        el = el.parentElement;
-        depth++;
+        flattened.delete(el);
       }
     };
     apply();
@@ -189,8 +207,8 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   const inFooter = position === "footer" || (position === "pinned" && Platform.OS !== "web");
   const visible = Boolean(state.goal) && (pinned || inFooter) && settings.status === "ready";
   useFixedPinning(cardRef, visible && pinned);
-  // Kickoff bubble DOM injection: strip the 🎯 marker line and append the
-  // small caption INSIDE the native row. Runs per-agent but the singleton is
+  // Kickoff bubble DOM injection: strip the /goal command text and inject
+  // the indicator inside the native row. Runs per-agent but the singleton is
   // idempotent; the copy simply refreshes with the active locale.
   const hideGoalPrefix = settings.status === "ready" ? settings.values.hideGoalPrefix : true;
   const sentIndicatorStyle = settings.status === "ready" ? settings.values.sentIndicatorStyle : "caption";
