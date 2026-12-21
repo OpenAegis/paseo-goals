@@ -94,8 +94,14 @@ test("garbage --every rejected at parse time", () => {
   expect(() => parseGoalCommand("--every xyz123 test objective")).toThrow(/duration/);
 });
 
+test("unrepresentable --every durations rejected", () => {
+  for (const dur of ["90m", "45m", "40m", "7h", "2d", "1h30m"]) {
+    expect(() => parseGoalCommand(`--every ${dur} x`)).toThrow(/cron/);
+  }
+});
+
 test("valid --every durations pass", () => {
-  for (const dur of ["30m", "2h", "1d", "45s", "1h30m", "2d4h"]) {
+  for (const dur of ["30m", "2h", "1d", "20m", "3h", "12h", "6h"]) {
     const cmd = parseGoalCommand(`--every ${dur} recurring objective`);
     expect(cmd.action).toBe("schedule");
   }

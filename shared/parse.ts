@@ -121,6 +121,33 @@ export function parseGoalCommand(raw: string): GoalCommand {
     if (spec.every && !/^(\d+[smhd])+$/.test(spec.every as string)) {
       throw new Error("--every needs a duration like 30m, 2h, 1d, 45s, 1h30m");
     }
+    if (spec.every) {
+      // The CLI converts --every to five-field cron, which can only represent
+      // divisors of the hour or the day (measured against real CLI behavior:
+      // 20m/30m/2h/1d pass, 45m/90m/40m/7h/3d are UNREPRESENTABLE). Catching
+      // it here keeps the failure before the kickoff sends.
+      const unitMs: Record<string, number> = { s: 1000, m: 60000, h: 3600000, d: 86400000 };
+      let minutes = 0;
+      let seconds = 0;
+      for (const match of (spec.every as string).matchAll(/(\d+)([smhd])/g)) {
+        const n = Number(match[1]);
+        if (match[2] === "s") seconds += n;
+        else minutes += (n * unitMs[match[2]!]!) / 60000;
+      }
+      // Measured rule: minutes must divide 60 (minute-field stepping) or be a
+      // whole number of hours dividing 24 (hour-field stepping). 90m fails
+      // despite dividing 1440 — cron has no 90-minute field.
+      const asHours = minutes / 60;
+      const representable =
+        seconds === 0 &&
+        minutes > 0 &&
+        (60 % minutes === 0 || (Number.isInteger(asHours) && 24 % asHours === 0));
+      if (!representable) {
+        throw new Error(
+          `--every ${spec.every} cannot be represented as a cron schedule — use a divisor of the hour/day (20m, 30m, 1h, 2h, 6h, 1d) or pass --cron directly`,
+        );
+      }
+    }
     if (spec.cron && (spec.cron as string).trim().split(/\s+/).length !== 5) {
       throw new Error('--cron needs a 5-field expression, e.g. "0 9 * * *"');
     }
