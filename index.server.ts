@@ -111,11 +111,11 @@ export default function contribute(server: PluginServerContext) {
       : goals;
     const rank = (goal: (typeof matched)[number]) => (goal.status === "active" ? 0 : 1);
     // A non-empty query doubles as goal creation: the first item instructs the
-    // receiving agent to call its add_goal tool. Picker UI strings are
+    // receiving agent to call its set_goal tool. Picker UI strings are
     // bilingual — the server cannot know the client locale.
     // Always-on first row: "add a new goal". The objective is NOT captured
     // here — the user types it in the composer input; this attachment only
-    // instructs the agent to read it from the message and call add_goal.
+    // instructs the agent to read it from the message and call set_goal.
     // The picker search query IS the objective: typing in the search box
     // offers a creation row whose chip already carries the full goal text.
     // Duplicate picks then attach identical content — no conflicting
@@ -132,8 +132,8 @@ export default function contribute(server: PluginServerContext) {
             url: "paseo://goal/new",
             text: [
               `[goal-command] This message carries a NEW GOAL: "${queryObjective}"`,
-              "Call your add_goal tool now with exactly this objective, then start working toward it.",
-              `本条消息附带新目标：「${queryObjective}」。请立即用 add_goal 工具按此目标设定，然后开始推进。`,
+              "Call your set_goal tool now with exactly this objective, then start working toward it.",
+              `本条消息附带新目标：「${queryObjective}」。请立即用 set_goal 工具按此目标设定，然后开始推进。`,
             ].join("\n"),
             resourceType: "goal",
             contextKind: "chat_history",
