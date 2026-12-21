@@ -164,7 +164,10 @@ export async function setGoal(paseo: Paseo, input: SetGoalInput): Promise<Goal |
     ...(input.agentTitle?.trim() ? { agentTitle: input.agentTitle.trim().slice(0, 120) } : {}),
     objective,
     status: "active",
-    createdAt: previous?.createdAt ?? now,
+    // A fresh goal gets a fresh birth time — inheriting the replaced goal's
+    // createdAt would misreport age in the Goals screen and confuse the
+    // lost-update guards that compare updatedAt ordering.
+    createdAt: now,
     updatedAt: now,
     nudges: 0,
     maxNudges: input.maxNudges ?? settingsSnapshot?.defaultMaxNudges ?? DEFAULT_MAX_NUDGES,
@@ -578,22 +581,29 @@ export async function handleTurnEnded(
     // died. Retry the continuation; only the repeated-failure cap pauses.
     // The retry is not a nudge — no budget is burned for turns the agent
     // never got to run.
+    // The failure counter is written BEFORE the retry send: if the send
+    // itself fails, the counter still must land — otherwise consecutive
+    // failures never accumulate across send outages and the pause-at-3
+    // safety never engages (the goal would retry-flap forever). The write
+    // uses the pre-send state as its baseline, so a concurrent user action
+    // is not clobbered: putGoal replaces the whole entry, and any clear or
+    // edit that landed since `goal` was read would be lost. Guard first.
+    const preWrite = await getGoal(agentId);
+    if (!preWrite || preWrite.status !== "active" || preWrite.objective !== goal.objective || preWrite.updatedAt !== goal.updatedAt) {
+      console.log(`${LOG_PREFIX} retry dropped: goal changed concurrently agent=${agentId}`);
+      return;
+    }
     const retried: Goal = { ...goal, consecutiveFailures: failures, updatedAt: now };
-    const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, goal.nudges, buildContinueMessage(retried, goal.nudges)));
-    // Same lost-update guard as the success path: the send is slow, and a
-    // user clear/pause/edit landing inside it must not be clobbered.
-    const afterRetrySend = await getGoal(agentId);
-    const unchanged = afterRetrySend && afterRetrySend.status === "active" && afterRetrySend.objective === goal.objective && afterRetrySend.updatedAt === goal.updatedAt;
-    if (!unchanged) {
-      console.log(`${LOG_PREFIX} retry write dropped: goal changed concurrently agent=${agentId}`);
-      return;
-    }
-    if (!sent) {
-      const paused: Goal = { ...retried, status: "paused", pausedReason: "auto-continue send failed" };
-      await putGoal(paused);
-      return;
-    }
     await putGoal(retried);
+    const sent = await sendToAgent(paseo, agentId, "", nudgeOptions(agentId, goal.nudges, buildContinueMessage(retried, goal.nudges)));
+    if (!sent) {
+      const afterFailedSend = await getGoal(agentId);
+      if (afterFailedSend && afterFailedSend.status === "active" && afterFailedSend.updatedAt === retried.updatedAt) {
+        const paused: Goal = { ...retried, status: "paused", pausedReason: "auto-continue send failed", updatedAt: new Date().toISOString() };
+        await putGoal(paused);
+      }
+      return;
+    }
     console.log(`${LOG_PREFIX} continuation retried after failed turn agent=${agentId} failures=${failures}`);
     return;
   }

@@ -73,7 +73,7 @@ export const clearGoalTool = defineAgentTool({
   name: "clear_goal",
   title: "Clear goal",
   description:
-    "Remove your persistent goal and stop auto-continue. Prefer finishing with <goal-complete/> instead when the objective is actually done.",
+    "Remove your persistent goal and stop auto-continue. Prefer finishing with the complete_goal tool instead when the objective is actually done.",
   input: z.object({}),
   async execute(_input, { agent, paseo }) {
     const goal = await clearGoal(paseo as Paseo, agent.id);
