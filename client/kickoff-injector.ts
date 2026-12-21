@@ -153,7 +153,7 @@ function makeBadge(text: string): HTMLSpanElement {
   const badge = document.createElement("span");
   badge.setAttribute("data-goal-injected", "badge");
   badge.style.cssText =
-    "display:inline-flex;align-items:center;gap:3px;align-self:flex-start;font-size:10px;line-height:14px;padding:0 6px;margin-bottom:4px;border-radius:6px;border:1px solid currentColor;opacity:0.75;user-select:none;";
+    "display:inline-flex;align-items:center;gap:3px;align-self:flex-start;font-size:10px;line-height:14px;padding:0 6px;margin-bottom:4px;border-radius:6px;border:1px solid currentColor;opacity:0.75;user-select:none;white-space:nowrap;flex-shrink:0;";
   badge.innerHTML = `${TARGET_SVG}<span></span>`;
   (badge.lastElementChild as HTMLSpanElement).textContent = text;
   return badge;
