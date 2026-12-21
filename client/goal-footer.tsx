@@ -127,7 +127,7 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       // precisely where the card must win; nothing else reorders.
       let el = node.parentElement;
       let depth = 0;
-      while (el && el !== document.body && depth < 8) {
+      while (el && el !== document.body && depth < 20) {
         const cs = getComputedStyle(el);
         if (cs.zIndex !== "auto" && !el.hasAttribute("data-goal-flattened")) {
           el.setAttribute("data-goal-flattened", cs.zIndex);
@@ -152,7 +152,7 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       // Restore the flattened scaffold ancestors.
       let el = node.parentElement;
       let depth = 0;
-      while (el && el !== document.body && depth < 8) {
+      while (el && el !== document.body && depth < 20) {
         const wasZ = el.getAttribute("data-goal-flattened");
         if (wasZ !== null) {
           el.style.zIndex = wasZ;
