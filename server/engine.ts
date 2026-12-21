@@ -613,6 +613,13 @@ export async function handleTurnEnded(
   if (marker?.kind === "complete") {
     const completed: Goal = { ...reset, status: "completed", completedAt: now };
     await putGoal(completed);
+    void appendGoalItem(paseo, agentId, {
+      phase: "complete",
+      objective: goal.objective,
+      status: "completed",
+      nudges: reset.nudges,
+      maxNudges: reset.maxNudges,
+    });
     void notifyTerminal(agentId, "completed", goal.objective);
     console.log(`${LOG_PREFIX} goal completed agent=${agentId}`);
     return;
@@ -621,6 +628,14 @@ export async function handleTurnEnded(
   if (marker?.kind === "blocked") {
     const blocked: Goal = { ...reset, status: "blocked", blockedReason: marker.reason };
     await putGoal(blocked);
+    void appendGoalItem(paseo, agentId, {
+      phase: "blocked",
+      objective: goal.objective,
+      status: "blocked",
+      nudges: reset.nudges,
+      maxNudges: reset.maxNudges,
+      reason: marker.reason,
+    });
     void notifyTerminal(agentId, "blocked", goal.objective, marker.reason);
     console.log(`${LOG_PREFIX} goal blocked agent=${agentId} reason="${marker.reason}"`);
     return;
@@ -633,6 +648,15 @@ export async function handleTurnEnded(
       blockedReason: "auto-continue limit reached",
     };
     await putGoal(exhausted);
+    void appendGoalItem(paseo, agentId, {
+      phase: "blocked",
+      objective: goal.objective,
+      status: "blocked",
+      nudges: reset.nudges,
+      maxNudges: reset.maxNudges,
+      reason: "auto-continue limit reached",
+    });
+    void notifyTerminal(agentId, "blocked", goal.objective, "auto-continue limit reached");
     console.log(`${LOG_PREFIX} goal hit nudge limit agent=${agentId}`);
     return;
   }
