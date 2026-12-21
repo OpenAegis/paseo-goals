@@ -48,6 +48,12 @@ Scheduled goals are independent of the goal state file: each schedule firing spa
 | `instructionsDisplay` | `chip` (attachment) or `message` (visible text) delivery of goal instructions |
 | `showStatusText`, `counterStyle`, `buttonLabels`, ... | display density controls |
 
+## Screenshots
+
+- `images/composer-card.png` — the live goal status card pinned above the composer (status, auto-continue counter, actions)
+- `images/terminal-card.png` — the in-chat "Goal completed" card appended when the agent calls `complete_goal`
+- `images/settings.png` — the settings screen (delivery, position, indicator, display density controls)
+
 ## Requirements
 
 - Paseo >= 0.22.1
