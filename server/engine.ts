@@ -383,9 +383,10 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
  * remains only as a legacy fallback for goals set before the tools existed.
  */
 export async function completeGoalByAgent(paseo: Paseo, agentId: string): Promise<Goal | null> {
-  void paseo;
   const goal = await getGoal(agentId);
-  if (!goal || goal.status !== "active") {
+  // Paused counts as finishable: pausing stops future nudges but in-flight
+  // work can still legitimately complete or stall — terminal truth wins.
+  if (!goal || (goal.status !== "active" && goal.status !== "paused")) {
     return null;
   }
   const completed: Goal = { ...goal, status: "completed", completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
@@ -403,9 +404,8 @@ export async function completeGoalByAgent(paseo: Paseo, agentId: string): Promis
 }
 
 export async function blockGoalByAgent(paseo: Paseo, agentId: string, reason: string): Promise<Goal | null> {
-  void paseo;
   const goal = await getGoal(agentId);
-  if (!goal || goal.status !== "active") {
+  if (!goal || (goal.status !== "active" && goal.status !== "paused")) {
     return null;
   }
   const blocked: Goal = {

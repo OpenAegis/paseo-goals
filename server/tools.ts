@@ -144,7 +144,7 @@ export const completeGoalTool = defineAgentTool({
   async execute(_input, { agent, paseo }) {
     const goal = await completeGoalByAgent(paseo as Paseo, agent.id);
     if (!goal) {
-      return toolResult(false, "No active goal to complete");
+      return toolResult(false, "No active or paused goal to complete");
     }
     return toolResult(true, "Goal completed", goal);
   },
@@ -161,7 +161,7 @@ export const blockGoalTool = defineAgentTool({
   async execute(input, { agent, paseo }) {
     const goal = await blockGoalByAgent(paseo as Paseo, agent.id, input.reason);
     if (!goal) {
-      return toolResult(false, "No active goal to block");
+      return toolResult(false, "No active or paused goal to block");
     }
     return toolResult(true, "Goal blocked", goal);
   },
