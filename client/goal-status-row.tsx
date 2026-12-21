@@ -1,7 +1,7 @@
 import { useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import type { Goal } from "../shared/goal";
 import { goalText } from "./i18n";
 import { formatNudgeCounter } from "./nudge-counter";
@@ -73,6 +73,37 @@ export function GoalStatusRow({
 }: GoalStatusRowProps) {
   const { t } = useTranslation(goalText);
   const [draft, setDraft] = useState(goal.objective);
+  // Auto-growing edit field: react-native-web's textarea defaults to the
+  // browser's rows=2 (~48px) regardless of content, so a one-line objective
+  // wastes a line and long ones hide text. onContentSizeChange never fires
+  // on web text inputs (host bundle wires it only for scroll containers),
+  // so measure the DOM node directly: zeroing height makes scrollHeight
+  // report the true content height (1 line = 28px, 3 lines = 64px,
+  // verified live).
+  const [inputHeight, setInputHeight] = useState(30);
+  const objectiveInputRef = useRef<any>(null); // any: the plugin TextInput ref type is RN-instance-typed but resolves to the DOM node on web
+  useEffect(() => {
+    if (!editing || Platform.OS !== "web") {
+      return;
+    }
+    // The plugin TextInput forwards refs to the underlying node; on web
+    // that is the textarea element itself.
+    const node = objectiveInputRef.current as HTMLTextAreaElement | null;
+    if (!node || typeof node.scrollHeight !== "number") {
+      return;
+    }
+    const measure = () => {
+      const previous = node.style.height;
+      node.style.height = "0px";
+      const content = node.scrollHeight;
+      node.style.height = previous;
+      // +2 covers the border — padding is already inside scrollHeight.
+      setInputHeight(Math.min(Math.max(content + 2, 30), 160));
+    };
+    measure();
+    node.addEventListener("input", measure);
+    return () => node.removeEventListener("input", measure);
+  }, [editing]);
   const [limitDraft, setLimitDraft] = useState(goal.maxNudges === 0 ? "" : String(goal.maxNudges));
   // Drafts initialize once — re-sync only when editing is ENTERED, or a
   // reopened editor shows the stale draft of the previous session. Syncing
@@ -142,6 +173,7 @@ export function GoalStatusRow({
           {counterPart}
         </View>
         <TextInput
+          ref={objectiveInputRef}
           value={draft}
           onChangeText={setDraft}
           multiline
@@ -149,6 +181,7 @@ export function GoalStatusRow({
           placeholder={t("edit.objectivePlaceholder")}
           style={{
             width: "100%",
+            height: inputHeight,
             color: theme.colors.foreground,
             fontSize: fs,
             borderWidth: 1,
