@@ -160,10 +160,21 @@ function makeBadge(text: string): HTMLSpanElement {
 }
 
 function applyIndicator(row: HTMLElement): void {
-  clearInjections(row);
+  // Idempotence is load-bearing: our own injections trigger the observer,
+  // and a clear+recreate that produces the same DOM is an infinite mutation
+  // ping-pong that wedges the page (observed live: 100% busy renderer).
+  // Skip everything when the row already carries exactly the wanted indicator.
+  const existing = row.querySelector("[data-goal-injected]");
   if (config.indicator === "none") {
+    if (existing) {
+      clearInjections(row);
+    }
     return;
   }
+  if (existing && existing.getAttribute("data-goal-injected") === config.indicator) {
+    return;
+  }
+  clearInjections(row);
   const bubble = findBubble(row);
   if (config.indicator === "badge") {
     const badge = makeBadge(config.badgeText);
@@ -226,8 +237,12 @@ export function startKickoffInjection(nextConfig: KickoffInjectorConfig): void {
     return;
   }
   scan();
+  // Observe only inside the chat scroller — mutations elsewhere (toasts,
+  // overlays, composer typing) never affect kickoff rows. And reentrancy is
+  // impossible: scan() is idempotent, so our own mutations converge.
   observer = new MutationObserver(() => scan());
-  observer.observe(document.body, { childList: true, subtree: true });
+  const scroller = document.querySelector('[data-testid="agent-chat-scroll"]');
+  observer.observe(scroller ?? document.body, { childList: true, subtree: true });
   // Virtualized rows can remount outside observer timing windows; a slow
   // periodic pass is the cheap safety net.
   interval = setInterval(scan, 2000);
