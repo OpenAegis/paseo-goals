@@ -1,14 +1,7 @@
-// MUST be first: state.ts resolves its file path at import time. One shared
-// state file per test run; engine.ts and these tests must share the SAME
-// module instance (cache-busted copies silently split the cache — goals
-// written through one instance are invisible to the other, which is how
-// this harness originally false-failed every engine test).
-import { mkdtempSync as _mkdtemp, writeFileSync as _writeFile } from "node:fs";
-import { tmpdir as _tmpdir } from "node:os";
-import { join as _join } from "node:path";
-const TEST_STATE_DIR = _mkdtemp(_join(_tmpdir(), "goaltest-"));
-process.env.GOAL_COMMAND_STATE_FILE = _join(TEST_STATE_DIR, "state.json");
-
+// FIRST import — sets GOAL_COMMAND_STATE_FILE before state.ts evaluates.
+// See test-state-setup.ts for why this must not live in this file.
+import { TEST_STATE_DIR } from "./test-state-setup";
+import { writeFileSync as _writeFile } from "node:fs";
 import { test, expect } from "bun:test";
 import { parseGoalCommand } from "./shared/parse";
 import { scanGoalMarkers } from "./server/engine";
