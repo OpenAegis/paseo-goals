@@ -10,7 +10,7 @@ Real goal mode for Paseo: an agent keeps working on one objective across turns u
 - **Goals screen.** A sidebar "Goals" entry (Target icon) and a Command Center item open a screen listing every goal with status badges, nudge counters, Pause/Resume/Clear buttons, and an "Open agent" jump.
 - **In-bubble goal indicator via DOM injection.** Row identity comes from the `goal-kickoff:` messageId the server stamps (the host mirrors it into `data-history-row-id`), so no visible marker is needed anywhere in the text. A client-side injector scans the chat DOM, optionally strips the `/goal` command text bidirectionally (original text nodes cached — toggling the setting restores them verbatim), and injects the indicator at the position the command occupied: a caption line tucked under the bubble, an inline badge chip, or nothing. All controlled in settings: `hideGoalPrefix`, `sentIndicatorStyle` (caption/badge/none). The injector survives page navigation (observer bound to the immortal document body) and composes with other plugins — verified against beautiful-chat.
 - **Goal attachment source.** The composer "+" menu can attach a structured snapshot of any agent's goal as prompt context. Typing in the picker search box doubles as goal creation: a "Create goal: <query>" row appears, and its attachment carries the full instructions — the receiving agent sets it via its `add_goal` tool while the user bubble shows only what they typed.
-- **Composer goal card.** Active goals render as a status card pinned above the composer or in the chat footer (settings: `statusPosition` — pill/pinned/footer/hidden). Click actions: pause/resume, edit (auto-growing multiline input), clear. The pinned card flattens the host's stacking-context scaffold so its buttons stay clickable.
+- **Composer goal card.** Active goals render as a status card pinned above the composer or in the chat footer (settings: `statusPosition` — pill/pinned/footer). Click actions: pause/resume, edit (auto-growing multiline input), clear. The pinned card flattens the host's stacking-context scaffold so its buttons stay clickable.
 - **Scheduled goals.** `/goal --every 30m <objective>` or `--cron "0 9 * * *" <objective>` registers a `paseo schedule` that starts a fresh agent run with the objective on that cadence. `--every` cadences are validated at parse time against what cron can represent (minutes must divide 60, or whole hours dividing 24).
 
 ## Completion protocol — tool hooks, not text tags
@@ -22,7 +22,7 @@ Agents finish or block goals by **calling tools**, never by writing tags in thei
 
 Tool calls are structured control channels: impossible to misquote, impossible to embed mid-message, and the agent's visible replies stay clean prose. Text tags are structurally ambiguous — the same bytes are chat content and control signal at once, and field evidence showed agents embedding them mid-paragraph. The legacy text scanner remains as a fallback for goals set before the hooks existed, strictened so a marker must end its line; a mid-message embedding never fires.
 
-Every terminal transition (either path) appends a **timeline card** — a bordered block showing the outcome, the objective, and for blocked goals the reason — plus a system notification that opens the agent on tap. Stray legacy tags are scrubbed from the chat display by a transformer (inline-code quotes survive: discussion about the protocol stays readable).
+Every terminal transition (either path) appends a **timeline card** — a bordered block showing the outcome, the objective, and for blocked goals the reason — plus a system notification that opens the agent on tap. Stray legacy tags are scrubbed from the chat display by DOM injection (inline-code quotes survive: discussion about the protocol stays readable).
 
 ## Commands
 
@@ -44,8 +44,8 @@ Scheduled goals are independent of the goal state file: each schedule firing spa
 |---|---|
 | `hideGoalPrefix` | Strip `/goal` command text from kickoff bubbles (restorable, bidirectional) |
 | `sentIndicatorStyle` | `caption` (line under bubble) / `badge` (inline chip) / `none` |
-| `statusPosition` | `pill` / `pinned` / `footer` / `hidden` — where the live goal card lives |
-| `instructionsDisplay` | `chip` (attachment) or `message` (visible text) delivery of goal instructions |
+| `statusPosition` | `pill` / `pinned` / `footer` — where the live goal card lives |
+| `instructionsDisplay` | `chip` (attachment) / `hidden` / `inline` delivery of goal instructions |
 | `showStatusText`, `counterStyle`, `buttonLabels`, ... | display density controls |
 
 ## Screenshots
