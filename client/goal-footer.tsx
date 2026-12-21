@@ -115,12 +115,27 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       node.style.left = `${rect.left}px`;
       node.style.top = `${rect.top}px`;
       node.style.width = `${rect.width}px`;
-      // Without a z-index the fixed card sits at z=0 and any later sibling in
-      // the composer column (pills, input chrome) paints above it — the card
-      // looks fine but its buttons can't be clicked because the overlapping
-      // divs swallow the hit test. Composer chrome in this app stacks in the
-      // low hundreds at most; 500 keeps us above it without fighting modals.
       node.style.zIndex = "500";
+      // Stacking-context jailbreak: the card's z-500 only competes inside its
+      // nearest stacking context, and unistyles puts position:relative
+      // z-index:0 on scaffold ancestors — the composer column (a later
+      // sibling context) always wins the hit test no matter how large our
+      // z-index is, making the card's buttons unclickable. Flattening the
+      // card's own positioned ancestors merges them into the root context
+      // where z-500 applies globally. Safe here: the chat scaffold and the
+      // composer only overlap exactly at the placeholder strip, which is
+      // precisely where the card must win; nothing else reorders.
+      let el = node.parentElement;
+      let depth = 0;
+      while (el && el !== document.body && depth < 8) {
+        const cs = getComputedStyle(el);
+        if (cs.zIndex !== "auto" && !el.hasAttribute("data-goal-flattened")) {
+          el.setAttribute("data-goal-flattened", cs.zIndex);
+          el.style.zIndex = "auto";
+        }
+        el = el.parentElement;
+        depth++;
+      }
     };
     const clear = () => {
       placeholder.remove();
@@ -134,6 +149,18 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       node.style.top = "";
       node.style.width = "";
       node.style.zIndex = "";
+      // Restore the flattened scaffold ancestors.
+      let el = node.parentElement;
+      let depth = 0;
+      while (el && el !== document.body && depth < 8) {
+        const wasZ = el.getAttribute("data-goal-flattened");
+        if (wasZ !== null) {
+          el.style.zIndex = wasZ;
+          el.removeAttribute("data-goal-flattened");
+        }
+        el = el.parentElement;
+        depth++;
+      }
     };
     apply();
     const interval = window.setInterval(apply, 500);
