@@ -36,7 +36,7 @@ Every terminal transition (either path) appends a **timeline card** — a border
 
 Schedule flags: `--every`, `--cron`, `--timezone`, `--name`, `--provider`, `--mode`, `--cwd`, `--max-runs`, `--expires-in`. `--provider` defaults to the current agent's provider. `--every` and `--cron` are mutually exclusive.
 
-Scheduled goals are independent of the goal state file: each schedule firing spawns a new agent run whose prompt contains the objective plus the completion protocol. Manage them with `paseo schedule list` / `paseo schedule` commands.
+Scheduled goals are independent of the goal state file: each schedule firing spawns a new agent run whose prompt contains the objective plus the completion protocol. Manage them with `paseo schedule ls` / `paseo schedule inspect` commands.
 
 ## Settings
 
