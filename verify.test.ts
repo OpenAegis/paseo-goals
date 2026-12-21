@@ -1,6 +1,19 @@
+// MUST be first: state.ts resolves its file path at import time. One shared
+// state file per test run; engine.ts and these tests must share the SAME
+// module instance (cache-busted copies silently split the cache — goals
+// written through one instance are invisible to the other, which is how
+// this harness originally false-failed every engine test).
+import { mkdtempSync as _mkdtemp, writeFileSync as _writeFile } from "node:fs";
+import { tmpdir as _tmpdir } from "node:os";
+import { join as _join } from "node:path";
+const TEST_STATE_DIR = _mkdtemp(_join(_tmpdir(), "goaltest-"));
+process.env.GOAL_COMMAND_STATE_FILE = _join(TEST_STATE_DIR, "state.json");
+
 import { test, expect } from "bun:test";
 import { parseGoalCommand } from "./shared/parse";
 import { scanGoalMarkers } from "./server/engine";
+import * as sharedState from "./server/state";
+import * as sharedEngine from "./server/engine";
 
 // === cron parse (bug #5) ===
 test("cron with quotes parses as single token", () => {
@@ -138,17 +151,20 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-function freshStateEnv() {
-  const dir = mkdtempSync(join(tmpdir(), "goalstate-"));
-  const file = join(dir, "state.json");
-  process.env.GOAL_COMMAND_STATE_FILE = file;
-  return { dir, file };
+/** Reset the shared state file and the module's in-memory cache between tests. */
+async function freshStateEnv(): Promise<{ file: string; dir: string }> {
+  _writeFile(process.env.GOAL_COMMAND_STATE_FILE!, JSON.stringify({ version: 1, goals: {} }));
+  // The module caches in-memory; re-seeding is not possible through the
+  // public API, so tests clear by removing every goal. Deterministic: all
+  // tests run sequentially in one file.
+  for (const goal of await sharedState.listGoals()) {
+    await sharedState.removeGoal(goal.agentId);
+  }
+  return { file: process.env.GOAL_COMMAND_STATE_FILE!, dir: TEST_STATE_DIR };
 }
 
-async function importStateFresh() {
-  // cache-bust the module so `cache` and STATE_PATH re-resolve per test
-  const mod = await import(`./server/state.ts?test=${Math.random().toString(36).slice(2)}`);
-  return mod as typeof import("./server/state");
+function importStateFresh() {
+  return Promise.resolve(sharedState);
 }
 
 function testGoal(agentId: string, objective = "probe") {
@@ -165,7 +181,7 @@ function testGoal(agentId: string, objective = "probe") {
 }
 
 test("state: put then get round-trips", async () => {
-  const { file } = freshStateEnv();
+  const { file } = await freshStateEnv();
   const state = await importStateFresh();
   await state.putGoal(testGoal("a1"));
   const got = await state.getGoal("a1");
@@ -174,7 +190,7 @@ test("state: put then get round-trips", async () => {
 });
 
 test("state: corrupt file recovers to empty, does not throw", async () => {
-  const { file } = freshStateEnv();
+  const { file } = await freshStateEnv();
   writeFileSync(file, "{not json!!!");
   const state = await importStateFresh();
   const goals = await state.listGoals();
@@ -182,14 +198,14 @@ test("state: corrupt file recovers to empty, does not throw", async () => {
 });
 
 test("state: wrong shape file recovers to empty", async () => {
-  const { file } = freshStateEnv();
+  const { file } = await freshStateEnv();
   writeFileSync(file, JSON.stringify({ version: 99, goals: "nope" }));
   const state = await importStateFresh();
   expect(await state.getGoal("x")).toBeNull();
 });
 
 test("state: removeGoal returns the removed goal and deletes it", async () => {
-  freshStateEnv();
+  await freshStateEnv();
   const state = await importStateFresh();
   await state.putGoal(testGoal("a1"));
   const removed = await state.removeGoal("a1");
@@ -198,7 +214,7 @@ test("state: removeGoal returns the removed goal and deletes it", async () => {
 });
 
 test("state: no tmp file litter after write", async () => {
-  const { dir } = freshStateEnv();
+  const { dir } = await freshStateEnv();
   const state = await importStateFresh();
   await state.putGoal(testGoal("a1"));
   const litter = require("node:fs").readdirSync(dir).filter((f: string) => f.endsWith(".tmp"));
@@ -206,7 +222,7 @@ test("state: no tmp file litter after write", async () => {
 });
 
 test("state: concurrent puts both survive", async () => {
-  freshStateEnv();
+  await freshStateEnv();
   const state = await importStateFresh();
   await Promise.all([state.putGoal(testGoal("a1", "one")), state.putGoal(testGoal("a2", "two"))]);
   expect((await state.listGoals()).length).toBe(2);
@@ -243,4 +259,168 @@ test("messages: scheduled prompt carries the full protocol", async () => {
   const p = buildScheduledPrompt("deploy watch");
   expect(p).toContain("Objective: deploy watch");
   expect(p).toContain("block_goal tool");
+});
+
+// --- handleTurnEnded engine logic (mock Paseo) ---
+
+function mockPaseo(opts: { output?: string; sendFails?: boolean } = {}) {
+  const sends: Array<{ text: string; options: Record<string, unknown> }> = [];
+  const appended: unknown[] = [];
+  const paseo = {
+    agents: {
+      ref: (_id: string) => ({
+        send: async (text: string, options: Record<string, unknown>) => {
+          if (opts.sendFails) throw new Error("network down");
+          sends.push({ text, options });
+        },
+        timeline: {
+          refetch: async () => ({
+            entries: [
+              { turnId: "t1", item: { type: "assistant_message", text: opts.output ?? "working on it" } },
+            ],
+          }),
+          append: async (item: unknown) => {
+            appended.push(item);
+          },
+        },
+      }),
+    },
+  };
+  return { paseo, sends, appended };
+}
+
+function importEngineFresh() {
+  return Promise.resolve(sharedEngine);
+}
+
+async function seedGoal(state: Awaited<ReturnType<typeof importStateFresh>>, overrides: Partial<ReturnType<typeof testGoal>> = {}) {
+  await state.putGoal({ ...testGoal("agent-x", "probe objective"), ...overrides });
+}
+
+test("engine: plain successful turn sends a nudge and increments the counter", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state);
+  const { paseo, sends } = mockPaseo({ output: "still working" });
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "completed" } as never, paseo as never);
+  expect(sends.length).toBe(1);
+  // The nudge body is empty by design — the continue instructions ride in a
+  // chat_history attachment so nothing renders in the chat.
+  const att = (sends[0]!.options.attachments as Array<{ text: string }>)[0]!;
+  expect(att.text).toContain("probe objective");
+  expect((sends[0]!.options.messageId as string).startsWith("goal-nudge:agent-x:")).toBe(true);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.nudges).toBe(1);
+  expect(goal?.status).toBe("active");
+});
+
+test("engine: hitting maxNudges blocks the goal with a timeline card, no send", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state, { nudges: 2, maxNudges: 2 });
+  const { paseo, sends, appended } = mockPaseo({ output: "still working" });
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "completed" } as never, paseo as never);
+  expect(sends.length).toBe(0);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.status).toBe("blocked");
+  expect(goal?.blockedReason).toBe("auto-continue limit reached");
+  expect(appended.length).toBe(1);
+});
+
+test("engine: canceled outcome pauses without consuming budget", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state);
+  const { paseo, sends } = mockPaseo();
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "canceled" } as never, paseo as never);
+  expect(sends.length).toBe(0);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.status).toBe("paused");
+  expect(goal?.nudges).toBe(0);
+});
+
+test("engine: failed turn retries continuation and counts the failure", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state);
+  const { paseo, sends } = mockPaseo();
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "failed" } as never, paseo as never);
+  expect(sends.length).toBe(1);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.consecutiveFailures).toBe(1);
+  expect(goal?.status).toBe("active");
+});
+
+test("engine: failure counter persists even when the retry send fails", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state);
+  const { paseo } = mockPaseo({ sendFails: true });
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "failed" } as never, paseo as never);
+  const goal = await state.getGoal("agent-x");
+  // THE regression test for the retry-flap fix: counter must land even with send down
+  expect(goal?.consecutiveFailures).toBe(1);
+  expect(goal?.status).toBe("paused");
+  expect(goal?.pausedReason).toBe("auto-continue send failed");
+});
+
+test("engine: three consecutive failures pause the goal", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state, { consecutiveFailures: 2 });
+  const { paseo, sends } = mockPaseo();
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "failed" } as never, paseo as never);
+  expect(sends.length).toBe(0);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.status).toBe("paused");
+  expect(goal?.consecutiveFailures).toBe(3);
+});
+
+test("engine: legacy complete marker in output completes the goal", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state);
+  const { paseo, appended, sends } = mockPaseo({ output: "All done.\n<goal-complete/>" });
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "completed" } as never, paseo as never);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.status).toBe("completed");
+  expect(appended.length).toBe(1);
+  expect(sends.length).toBe(0);
+});
+
+test("engine: non-active goal is never touched", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state, { status: "paused" as never });
+  const { paseo, sends } = mockPaseo();
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "completed" } as never, paseo as never);
+  expect(sends.length).toBe(0);
+});
+
+test("engine: successful turn resets consecutiveFailures", async () => {
+  await freshStateEnv();
+  const state = await importStateFresh();
+  const engine = await importEngineFresh();
+  engine.initEngine({ read: async () => ({ status: "ready", values: { defaultMaxNudges: 0 } }), subscribe: () => {} } as never);
+  await seedGoal(state, { consecutiveFailures: 2 });
+  const { paseo } = mockPaseo({ output: "progress" });
+  await engine.handleTurnEnded("agent-x", "t1", { kind: "completed" } as never, paseo as never);
+  const goal = await state.getGoal("agent-x");
+  expect(goal?.consecutiveFailures).toBe(0);
 });
