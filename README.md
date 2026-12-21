@@ -13,14 +13,16 @@ Real goal mode for Paseo: an agent keeps working on one objective across turns u
 - **Composer goal card.** Active goals render as a status card pinned above the composer or in the chat footer (settings: `statusPosition` — pill/pinned/footer/hidden). Click actions: pause/resume, edit (auto-growing multiline input), clear. The pinned card flattens the host's stacking-context scaffold so its buttons stay clickable.
 - **Scheduled goals.** `/goal --every 30m <objective>` or `--cron "0 9 * * *" <objective>` registers a `paseo schedule` that starts a fresh agent run with the objective on that cadence. `--every` cadences are validated at parse time against what cron can represent (minutes must divide 60, or whole hours dividing 24).
 
-## Marker protocol
+## Completion protocol — tool hooks, not text tags
 
-All agent-facing prompts are **English-only by design**: bilingual instructions caused real behavioral ambiguity in the field (agents misapplied `<goal-blocked>` for partial waits). The instructions tell the agent exactly:
+Agents finish or block goals by **calling tools**, never by writing tags in their messages:
 
-- `<goal-complete/>` — objective fully achieved → goal status `completed`. Never for partial progress.
-- `<goal-blocked>reason</goal-blocked>` — completely stuck, no progress possible without the user → goal status `blocked`. Never for items merely waiting while other work continues.
+- `complete_goal` — objective fully achieved → goal status `completed`. Never for partial progress.
+- `block_goal` with a reason — completely stuck, no progress possible without the user → goal status `blocked`. Never for items merely waiting while other work continues.
 
-The scanner checks the last ~3 non-empty lines of the latest assistant output (markdown/quote decoration stripped). No marker → auto-continue nudge.
+Tool calls are structured control channels: impossible to misquote, impossible to embed mid-message, and the agent's visible replies stay clean prose. Text tags are structurally ambiguous — the same bytes are chat content and control signal at once, and field evidence showed agents embedding them mid-paragraph. The legacy text scanner remains as a fallback for goals set before the hooks existed, strictened so a marker must end its line; a mid-message embedding never fires.
+
+Every terminal transition (either path) appends a **timeline card** — a bordered block showing the outcome, the objective, and for blocked goals the reason — plus a system notification that opens the agent on tap. Stray legacy tags are scrubbed from the chat display by a transformer (inline-code quotes survive: discussion about the protocol stays readable).
 
 ## Commands
 
@@ -34,7 +36,7 @@ The scanner checks the last ~3 non-empty lines of the latest assistant output (m
 
 Schedule flags: `--every`, `--cron`, `--timezone`, `--name`, `--provider`, `--mode`, `--cwd`, `--max-runs`, `--expires-in`. `--provider` defaults to the current agent's provider. `--every` and `--cron` are mutually exclusive.
 
-Scheduled goals are independent of the goal state file: each schedule firing spawns a new agent run whose prompt contains the objective plus the marker protocol. Manage them with `paseo schedule list` / `paseo schedule` commands.
+Scheduled goals are independent of the goal state file: each schedule firing spawns a new agent run whose prompt contains the objective plus the completion protocol. Manage them with `paseo schedule list` / `paseo schedule` commands.
 
 ## Settings
 

@@ -220,6 +220,51 @@ function applyIndicator(row: HTMLElement): void {
   }
 }
 
+
+/** Protocol tags in assistant messages are control tokens, not content —
+ * whether correctly consumed or misembedded by a legacy-protocol agent.
+ * Transformers cannot edit message text (their output must be plugin rows),
+ * so display scrubbing happens here, in the DOM, same as the kickoff
+ * indicator. Inline-code mentions are discussion ABOUT the protocol and
+ * survive — matching the server-side scanner's own quoting rules.
+ */
+function scrubProtocolTags(row: HTMLElement): void {
+  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  const hits: Text[] = [];
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const parent = (node as Text).parentElement;
+    if (!parent || parent.closest("code") || parent.closest("[data-goal-injected]")) {
+      continue;
+    }
+    if (/<goal-(complete|blocked)/.test(node.nodeValue ?? "")) {
+      hits.push(node as Text);
+    }
+  }
+  for (const text of hits) {
+    text.nodeValue = (text.nodeValue ?? "")
+      .replace(/<goal-blocked>[^<]*<\/goal-blocked>/g, "")
+      .replace(/<goal-blocked\/>/g, "")
+      .replace(/<goal-complete\/>/g, "")
+      .replace(/ {2,}/g, " ");
+  }
+}
+
+function scanAssistantRows(scroller: Element): void {
+  // Cheap pre-filter at the scroller level before touching rows: the vast
+  // majority of chats carry no protocol tags at all.
+  if (!/<goal-(complete|blocked)/.test(scroller.textContent ?? "")) {
+    return;
+  }
+  const rows = scroller.querySelectorAll<HTMLElement>("[data-history-row-id]");
+  for (const row of Array.from(rows)) {
+    if (isKickoffRow(row)) {
+      continue;
+    }
+    scrubProtocolTags(row);
+  }
+}
+
 function scan(): void {
   const scroller = document.querySelector('[data-testid="agent-chat-scroll"]');
   if (!scroller) {
@@ -242,6 +287,7 @@ function scan(): void {
     applyIndicator(row);
     row.setAttribute("data-goal-processed", "true");
   }
+  scanAssistantRows(scroller);
 }
 
 /**
