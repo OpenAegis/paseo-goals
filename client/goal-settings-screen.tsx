@@ -94,6 +94,28 @@ export function GoalSettingsScreen({ theme }: PluginSurfaceProps) {
                 );
               }}
             />
+            <SettingsSwitch
+              label={t("settings.hideGoalPrefixLabel")}
+              hint={t("settings.hideGoalPrefixHint")}
+              value={settings.values.hideGoalPrefix}
+              onValueChange={(value) => {
+                void settings.save(
+                  { ...settings.values, hideGoalPrefix: value },
+                  settings["revision"],
+                );
+              }}
+            />
+            <SettingsSwitch
+              label={t("settings.showSentCaptionLabel")}
+              hint={t("settings.showSentCaptionHint")}
+              value={settings.values.showSentCaption}
+              onValueChange={(value) => {
+                void settings.save(
+                  { ...settings.values, showSentCaption: value },
+                  settings["revision"],
+                );
+              }}
+            />
             <SettingsSelect
               label={t("settings.objectiveLengthLabel")}
               hint={t("settings.objectiveLengthHint")}

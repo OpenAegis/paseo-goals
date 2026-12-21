@@ -18,6 +18,16 @@ export const goalSettingsSchema = z.object({
    */
   statusPosition: z.enum(["footer", "pill", "pinned"]).default("pill"),
   /**
+   * Strip the `🎯 /goal` command text from kickoff bubbles (DOM injection on
+   * the native row). false = the verbatim command stays visible.
+   */
+  hideGoalPrefix: z.boolean().default(true),
+  /**
+   * Show the small "sent as goal" caption injected below the kickoff text
+   * inside the native bubble.
+   */
+  showSentCaption: z.boolean().default(true),
+  /**
    * Language for server-rendered picker rows: `auto` follows the first
    * client-reported locale (persisted), or force Chinese/English.
    */

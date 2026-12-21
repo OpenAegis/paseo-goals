@@ -24,11 +24,15 @@ import { Platform } from "react-native";
 
 export interface KickoffCaptionCopy {
   sentAsGoal: string;
+  /** Strip the `🎯 /goal` prefix from kickoff bubbles. */
+  hidePrefix: boolean;
+  /** Inject the caption below the kickoff text. */
+  showCaption: boolean;
 }
 
 let observer: MutationObserver | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
-let copy: KickoffCaptionCopy = { sentAsGoal: "🎯 Sent as goal" };
+let copy: KickoffCaptionCopy = { sentAsGoal: "🎯 Sent as goal", hidePrefix: true, showCaption: true };
 
 // The marker is a same-line prefix — "🎯 /goal <objective>" — so stripping
 // must remove ONLY the emoji + command token and keep the objective body.
@@ -54,6 +58,15 @@ function stripMarkerTextNodes(row: HTMLElement): void {
 }
 
 function injectCaption(row: HTMLElement): void {
+  if (!copy.showCaption) {
+    // Caption toggled off: remove any previously injected caption. (Prefix
+    // stripping is one-way — hidden text cannot be recovered — but the
+    // caption is ours and round-trips freely.)
+    for (const stale of Array.from(row.querySelectorAll("[data-goal-injected]"))) {
+      stale.remove();
+    }
+    return;
+  }
   if (row.querySelector("[data-goal-injected]")) {
     return;
   }
@@ -89,15 +102,31 @@ function scan(): void {
   }
   const rows = scroller.querySelectorAll<HTMLElement>("[data-history-row-id]");
   for (const row of Array.from(rows)) {
-    if (row.hasAttribute("data-goal-processed")) {
+    // Rows already stripped of their marker no longer match the regex —
+    // recognize them by the processed stamp (that stamp is only ever set on
+    // kickoff rows, so it is a faithful identity).
+    if (!isKickoffRow(row) && !row.hasAttribute("data-goal-processed")) {
       continue;
     }
-    if (!isKickoffRow(row)) {
-      continue;
+    // Strip whenever the marker is still present, not just on first sight:
+    // rows seen while hideGoalPrefix was OFF get stripped when it turns ON.
+    // The regex no-ops on already-stripped rows (marker absent). Turning the
+    // setting back OFF cannot un-strip text already removed — stripping is
+    // one-way within a page session.
+    if (copy.hidePrefix) {
+      stripMarkerTextNodes(row);
     }
     row.setAttribute("data-goal-processed", "true");
-    stripMarkerTextNodes(row);
+    // Caption injection runs for already-processed rows too: it is idempotent
+    // and covers the off→on toggle after the row was first seen.
     injectCaption(row);
+  }
+  // Caption retraction pass: rows injected while the caption was ON lose it
+  // when the user turns it off. Cheap: only runs while captions are disabled.
+  if (!copy.showCaption) {
+    for (const stale of Array.from(scroller.querySelectorAll("[data-goal-injected]"))) {
+      stale.remove();
+    }
   }
 }
 
@@ -111,6 +140,9 @@ export function startKickoffInjection(nextCopy: KickoffCaptionCopy): void {
   }
   copy = nextCopy;
   if (observer) {
+    // Settings changed after startup: re-scan so caption toggles apply to
+    // rows already processed (the retraction pass inside scan handles it).
+    scan();
     return;
   }
   scan();

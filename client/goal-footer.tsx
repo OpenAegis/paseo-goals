@@ -158,9 +158,15 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   // Kickoff bubble DOM injection: strip the 🎯 marker line and append the
   // small caption INSIDE the native row. Runs per-agent but the singleton is
   // idempotent; the copy simply refreshes with the active locale.
+  const hideGoalPrefix = settings.status === "ready" ? settings.values.hideGoalPrefix : true;
+  const showSentCaption = settings.status === "ready" ? settings.values.showSentCaption : true;
   useEffect(() => {
-    startKickoffInjection({ sentAsGoal: t("kickoff.sentAsGoal") });
-  }, [t]);
+    startKickoffInjection({
+      sentAsGoal: t("kickoff.sentAsGoal"),
+      hidePrefix: hideGoalPrefix,
+      showCaption: showSentCaption,
+    });
+  }, [t, hideGoalPrefix, showSentCaption]);
 
   const cardStyle = {
     flexDirection: "row" as const,

@@ -11,6 +11,8 @@ import type { GoalSettings } from "../shared/settings";
 let current: GoalSettings = {
   instructionsDisplay: "chip",
   statusPosition: "pill",
+  hideGoalPrefix: true,
+  showSentCaption: true,
   language: "auto",
   counterStyle: "fraction",
   showStatusText: true,

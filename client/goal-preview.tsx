@@ -134,7 +134,34 @@ export function GoalStatusPreview({
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 9, textTransform: "uppercase", letterSpacing: 0.5 }}>
           {t("preview.transcriptLabel")}
         </Text>
-        <MockBubble theme={theme} own text={t("preview.userMessage")} />
+        {(() => {
+          // Kickoff bubble preview: the user's own message carries the 🎯
+          // marker verbatim; the two settings transform it live, exactly as
+          // the DOM injector does in the real transcript.
+          const hidePrefix = settings.status === "ready" ? settings.values.hideGoalPrefix : true;
+          const showCaption = settings.status === "ready" ? settings.values.showSentCaption : true;
+          const verbatim = `🎯 ${t("preview.userMessage")}`;
+          const stripped = verbatim.replace(/^🎯\s*\/goal\b[ \t]*/, "");
+          return (
+            <View>
+              <MockBubble theme={theme} own text={hidePrefix ? stripped : verbatim} />
+              {showCaption ? (
+                <Text
+                  style={{
+                    color: theme.colors.foregroundMuted,
+                    opacity: 0.7,
+                    fontSize: 9,
+                    lineHeight: 12,
+                    textAlign: "right",
+                    paddingRight: 4,
+                  }}
+                >
+                  {t("kickoff.sentAsGoal")}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })()}
         <MockBubble theme={theme} text={t("preview.assistantMessage")} />
         {position === "footer" && card ? <View style={{ flexDirection: "row" }}>{card}</View> : null}
       </View>
