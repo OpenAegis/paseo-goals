@@ -4,5 +4,10 @@
   "description": "Persistent per-agent goals with automatic continuation, lifecycle management, and recurring scheduled goals — all from the /goal slash command.",
   "requirements": {
     "paseo": ">=0.22.1"
-  }
+  },
+  "media": [
+    "https://raw.githubusercontent.com/OpenAegis/paseo-goal-mode/main/images/composer-card.png",
+    "https://raw.githubusercontent.com/OpenAegis/paseo-goal-mode/main/images/terminal-card.png",
+    "https://raw.githubusercontent.com/OpenAegis/paseo-goal-mode/main/images/settings.png"
+  ]
 }

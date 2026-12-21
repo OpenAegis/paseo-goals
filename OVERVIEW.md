@@ -29,6 +29,15 @@ Persistent goals for Paseo agents — `/goal <objective>` keeps the agent workin
 
 Schedule flags: `--timezone`, `--name`, `--provider`, `--mode`, `--cwd`, `--max-runs`, `--expires-in`.
 
+## Data access
+
+Goal Command works entirely on your own Paseo host. It persists goal state to one JSON file
+(`~/.paseo/plugin-state/goal-command.json`, atomic writes), reads agents' timeline output to
+detect completion, and sends continuation messages to the agents you point it at. For
+`--every`/`--cron` scheduled goals it invokes the `paseo` CLI (`paseo schedule create`) as a
+subprocess. It makes no network requests of its own and reads no credentials, environment
+variables, or other plugins' data.
+
 ## Requirements
 
 Paseo >= 0.22.1. The `paseo` CLI on PATH is needed only for `--every`/`--cron` scheduled goals.
