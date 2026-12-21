@@ -40,7 +40,11 @@ let copy: KickoffCaptionCopy = { sentAsGoal: "🎯 Sent as goal", hidePrefix: tr
 const MARKER_STRIP_RE = /^(\s*)🎯\s*\/goal\b[ \t]*/;
 
 function isKickoffRow(row: HTMLElement): boolean {
-  return /^🎯\s*\/goal\b/.test((row.textContent ?? "").trim());
+  // Identity comes from the message id, not text content: kickoff sends
+  // carry `messageId: goal-kickoff:<agentId>:<ts>` and the host stamps rows
+  // with it. Text-based detection dies the moment the marker is stripped;
+  // id-based detection is immune to stripping, language, and text layout.
+  return (row.getAttribute("data-history-row-id") ?? "").startsWith("goal-kickoff:");
 }
 
 function stripMarkerTextNodes(row: HTMLElement): void {
@@ -102,10 +106,7 @@ function scan(): void {
   }
   const rows = scroller.querySelectorAll<HTMLElement>("[data-history-row-id]");
   for (const row of Array.from(rows)) {
-    // Rows already stripped of their marker no longer match the regex —
-    // recognize them by the processed stamp (that stamp is only ever set on
-    // kickoff rows, so it is a faithful identity).
-    if (!isKickoffRow(row) && !row.hasAttribute("data-goal-processed")) {
+    if (!isKickoffRow(row)) {
       continue;
     }
     // Strip whenever the marker is still present, not just on first sight:

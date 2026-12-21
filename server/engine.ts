@@ -54,14 +54,13 @@ async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?
 
 /**
  * Kickoff send: the user's verbatim text prefixed with a "🎯 " marker is the
- * message body — the prefix survives every renderer (beautiful-chat claims
- * user_message transforms first-wins with uncontrollable plugin order, so a
- * transformer-only badge is unreliable). When OUR transformer does win, it
- * strips the prefix in its own badge rendering, so it never doubles. Agents
- * are told to ignore the prefix when adopting the objective (see instructions
- * attachment). The full goal instructions always travel as a text/plain
- * attachment. The send carries `messageId: goal-kickoff:<agentId>` so the
- * transformer matches the row synchronously.
+ * message body. The bubble is never transformed — it renders as a 100%
+ * native user row — and the client-side DOM injector rewrites it in place:
+ * strips the command text and injects the caption. The `goal-kickoff:`
+ * messageId gives the injector a stripping-proof row identity (the host
+ * stamps rows with the message id). Agents are told to ignore the prefix
+ * when adopting the objective (see instructions attachment). The full goal
+ * instructions travel as a text/plain attachment in chip mode.
  */
 async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText: string): Promise<boolean> {
   const instructions = buildGoalInstructions(goal);
