@@ -1,5 +1,5 @@
 import { useSettings, useTranslation } from "@getpaseo/plugin/client";
-import { ComposerPill } from "@getpaseo/plugin/client/ui";
+import { ComposerPill, Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Goal } from "../shared/goal";
@@ -16,9 +16,10 @@ interface MockBubbleProps {
   theme: Theme;
   text: string;
   own?: boolean;
+  badge?: string;
 }
 
-function MockBubble({ theme, text, own = false }: MockBubbleProps) {
+function MockBubble({ theme, text, own = false, badge }: MockBubbleProps) {
   return (
     <View style={{ flexDirection: "row", justifyContent: own ? "flex-end" : "flex-start" }}>
       <View
@@ -32,6 +33,24 @@ function MockBubble({ theme, text, own = false }: MockBubbleProps) {
           borderColor: theme.colors.border,
         }}
       >
+        {badge ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 3,
+              alignSelf: "flex-start",
+              borderWidth: 1,
+              borderColor: theme.colors.foregroundMuted,
+              borderRadius: 6,
+              paddingHorizontal: 5,
+              marginBottom: 3,
+            }}
+          >
+            <Icon name="Target" size={9} color={theme.colors.foregroundMuted} />
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 9, lineHeight: 12 }}>{badge}</Text>
+          </View>
+        ) : null}
         <Text style={{ color: theme.colors.foreground, fontSize: 11, lineHeight: 15 }} numberOfLines={2}>
           {text}
         </Text>
@@ -139,13 +158,18 @@ export function GoalStatusPreview({
           // marker verbatim; the two settings transform it live, exactly as
           // the DOM injector does in the real transcript.
           const hidePrefix = settings.status === "ready" ? settings.values.hideGoalPrefix : true;
-          const showCaption = settings.status === "ready" ? settings.values.showSentCaption : true;
+          const indicator = settings.status === "ready" ? settings.values.sentIndicatorStyle : "caption";
           const verbatim = `🎯 ${t("preview.userMessage")}`;
           const stripped = verbatim.replace(/^🎯\s*\/goal\b[ \t]*/, "");
           return (
             <View>
-              <MockBubble theme={theme} own text={hidePrefix ? stripped : verbatim} />
-              {showCaption ? (
+              <MockBubble
+                theme={theme}
+                own
+                text={hidePrefix ? stripped : verbatim}
+                badge={indicator === "badge" ? t("kickoff.badgeLabel") : undefined}
+              />
+              {indicator === "caption" ? (
                 <Text
                   style={{
                     color: theme.colors.foregroundMuted,

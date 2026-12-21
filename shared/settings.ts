@@ -23,10 +23,10 @@ export const goalSettingsSchema = z.object({
    */
   hideGoalPrefix: z.boolean().default(true),
   /**
-   * Show the small "sent as goal" caption injected below the kickoff text
-   * inside the native bubble.
+   * How kickoff bubbles are marked as goals: a small caption line below the
+   * bubble, a badge chip inside it, or nothing at all.
    */
-  showSentCaption: z.boolean().default(true),
+  sentIndicatorStyle: z.enum(["caption", "badge", "none"]).default("caption"),
   /**
    * Language for server-rendered picker rows: `auto` follows the first
    * client-reported locale (persisted), or force Chinese/English.
@@ -47,8 +47,18 @@ export const goalSettingsSchema = z.object({
 export const goalSettings = defineSettings({
   id: "display",
   scope: "host",
-  version: 1,
+  version: 2,
   schema: goalSettingsSchema,
+  // v1 → v2: the boolean `showSentCaption` became the tri-state
+  // `sentIndicatorStyle`. true maps to "caption", false to "none".
+  migrate: (stored) => {
+    const values = { ...((stored ?? {}) as Record<string, unknown>) };
+    if ("showSentCaption" in values && !("sentIndicatorStyle" in values)) {
+      values.sentIndicatorStyle = values.showSentCaption ? "caption" : "none";
+    }
+    delete values.showSentCaption;
+    return values;
+  },
 });
 
 export type GoalSettings = z.infer<typeof goalSettingsSchema>;

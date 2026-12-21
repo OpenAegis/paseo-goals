@@ -6,37 +6,56 @@ import { Platform } from "react-native";
  * The plugin never transforms the `/goal` user message — the host renders it
  * as a 100% native bubble, and any transformer could only replace the row
  * wholesale. But the verbatim text carries a machine-readable marker
- * (`🎯 /goal …`), which is all we need: this module scans the live DOM,
- * strips the marker line from inside the native bubble, and injects the
- * small caption directly INTO the native row. Because the marker survives
- * every other plugin (it is just message text), injection composes with any
- * transformer ordering — worst case a competing plugin restyles the bubble,
- * but the text nodes we operate on are still the real ones.
+ * (`🎯 /goal …`) and the send stamps a `goal-kickoff:` messageId, so this
+ * module scans the live DOM, finds the rows by id, and rewrites them in
+ * place: optionally strips the command text (bidirectional — the original
+ * text nodes are cached, so toggling the setting back restores the verbatim
+ * command), and injects the goal indicator (caption line next to the bubble,
+ * or a badge chip inside it). Because row identity and marker both live in
+ * the native message, injection composes with other plugins: even when a
+ * competing transformer restyles the bubble, the text nodes are the real
+ * ones (verified against beautiful-chat).
  *
- * Mechanics, same trade playbook as the pinned card:
- * - text-node rewriting is safe because React only re-renders a message row
- *   when its own data changes; nudge traffic never touches other rows.
- * - injected nodes carry `data-goal-injected`; rows already processed carry
- *   `data-goal-processed` so the scan is idempotent.
- * - if React does unmount/remount the row (virtualized scroll), injected
- *   nodes die with it and the next scan re-creates them — self-healing.
+ * React-safety trade playbook, same as the pinned card:
+ * - React re-renders a message row only when its own data changes; nudge
+ *   traffic never touches other rows.
+ * - injected nodes carry `data-goal-injected`; scans are idempotent.
+ * - virtualized remounts destroy injections along with the row, and the next
+ *   scan re-creates them — self-healing.
  */
 
-export interface KickoffCaptionCopy {
-  sentAsGoal: string;
-  /** Strip the `🎯 /goal` prefix from kickoff bubbles. */
+export type SentIndicator = "caption" | "badge" | "none";
+
+export interface KickoffInjectorConfig {
+  captionText: string;
+  badgeText: string;
+  /** Strip the `🎯 /goal` prefix from kickoff bubbles (restorable). */
   hidePrefix: boolean;
-  /** Inject the caption below the kickoff text. */
-  showCaption: boolean;
+  /** Caption below the bubble, badge chip inside it, or nothing. */
+  indicator: SentIndicator;
+}
+
+interface StripRecord {
+  /** text node → its original (pre-strip) content. */
+  originals: Array<{ node: Text; original: string }>;
 }
 
 let observer: MutationObserver | null = null;
 let interval: ReturnType<typeof setInterval> | null = null;
-let copy: KickoffCaptionCopy = { sentAsGoal: "🎯 Sent as goal", hidePrefix: true, showCaption: true };
+let config: KickoffInjectorConfig = {
+  captionText: "Sent as goal",
+  badgeText: "goal",
+  hidePrefix: true,
+  indicator: "caption",
+};
 
-// The marker is a same-line prefix — "🎯 /goal <objective>" — so stripping
-// must remove ONLY the emoji + command token and keep the objective body.
-// (The first version ate `[^\n]*` and swallowed the objective itself.)
+/** Lucide "target" glyph, same geometry the host renders — no emoji. */
+const TARGET_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>';
+
+/** Per-row strip memory so hideGoalPrefix can round-trip. */
+const stripMemory = new WeakMap<HTMLElement, StripRecord>();
+
 const MARKER_STRIP_RE = /^(\s*)🎯\s*\/goal\b[ \t]*/;
 
 function isKickoffRow(row: HTMLElement): boolean {
@@ -48,55 +67,124 @@ function isKickoffRow(row: HTMLElement): boolean {
 }
 
 function stripMarkerTextNodes(row: HTMLElement): void {
+  if (stripMemory.has(row)) {
+    return; // already stripped (records exist for restoration)
+  }
   const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-  const hits: Text[] = [];
+  const originals: StripRecord["originals"] = [];
   let node: Node | null;
   while ((node = walker.nextNode())) {
-    if (typeof node.nodeValue === "string" && MARKER_STRIP_RE.test(node.nodeValue ?? "")) {
-      hits.push(node as Text);
+    const value = node.nodeValue ?? "";
+    if (MARKER_STRIP_RE.test(value)) {
+      originals.push({ node: node as Text, original: value });
     }
   }
-  for (const text of hits) {
+  if (originals.length === 0) {
+    return;
+  }
+  for (const { node: text } of originals) {
     text.nodeValue = (text.nodeValue ?? "").replace(MARKER_STRIP_RE, "$1");
+  }
+  stripMemory.set(row, { originals });
+}
+
+function restoreMarkerTextNodes(row: HTMLElement): void {
+  const record = stripMemory.get(row);
+  if (!record) {
+    return;
+  }
+  for (const { node, original } of record.originals) {
+    // Only restore if the node still carries its stripped content — if React
+    // re-rendered it in the meantime the verbatim text is already back.
+    if (node.isConnected && MARKER_STRIP_RE.test(node.nodeValue ?? "") === false) {
+      node.nodeValue = original;
+    }
+  }
+  stripMemory.delete(row);
+}
+
+/**
+ * The bubble element: the deepest ancestor of the objective text that has a
+ * visible background and border radius. Falls back to null when the layout
+ * is not the classic bubble (e.g. a competing renderer already restructured
+ * it) — injections then anchor to the row instead.
+ */
+function findBubble(row: HTMLElement): HTMLElement | null {
+  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  let first: Node | null = null;
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    if ((n.nodeValue ?? "").trim().length > 0 && !/^\d{1,2}:\d{2}/.test((n.nodeValue ?? "").trim())) {
+      first = n;
+      break;
+    }
+  }
+  if (!first) {
+    return null;
+  }
+  let el: HTMLElement | null = (first as Text).parentElement;
+  while (el && el !== row) {
+    const cs = getComputedStyle(el);
+    if (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent" && parseFloat(cs.borderRadius) > 0) {
+      return el;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+
+function clearInjections(row: HTMLElement): void {
+  for (const stale of Array.from(row.querySelectorAll("[data-goal-injected]"))) {
+    stale.remove();
   }
 }
 
-function injectCaption(row: HTMLElement): void {
-  if (!copy.showCaption) {
-    // Caption toggled off: remove any previously injected caption. (Prefix
-    // stripping is one-way — hidden text cannot be recovered — but the
-    // caption is ours and round-trips freely.)
-    for (const stale of Array.from(row.querySelectorAll("[data-goal-injected]"))) {
-      stale.remove();
-    }
-    return;
-  }
-  if (row.querySelector("[data-goal-injected]")) {
-    return;
-  }
-  // Insert the caption into the row's content column: the deepest flex
-  // container that still spans the row width. Sibling-of-bubble placement
-  // keeps it visually attached without touching bubble internals.
+function makeCaption(text: string): HTMLDivElement {
   const caption = document.createElement("div");
-  caption.setAttribute("data-goal-injected", "true");
-  // Inherit the row's own color at reduced opacity — theme-proof across light
-  // and dark host themes, no guessing at palette variables.
+  caption.setAttribute("data-goal-injected", "caption");
   caption.style.cssText =
-    "color:inherit;opacity:0.55;font-size:10px;line-height:14px;text-align:right;padding-right:4px;margin-top:2px;user-select:none;";
-  caption.textContent = copy.sentAsGoal;
+    "color:inherit;opacity:0.55;font-size:10px;line-height:13px;text-align:right;padding-right:4px;margin-top:1px;user-select:none;display:flex;align-items:center;justify-content:flex-end;gap:3px;";
+  caption.innerHTML = `${TARGET_SVG}<span></span>`;
+  (caption.lastElementChild as HTMLSpanElement).textContent = text;
+  return caption;
+}
 
-  // Prefer the direct child chain of the row: rows render as a vertical flex
-  // (content column) whose children are the message blocks. Appending to the
-  // row element itself is the safest universal anchor — native rows lay out
-  // vertically, and worst case the caption sits a pixel lower than ideal.
-  let host: HTMLElement = row;
-  for (const child of Array.from(row.children) as HTMLElement[]) {
-    const cs = getComputedStyle(child);
-    if (cs.display === "flex" && cs.flexDirection === "column") {
-      host = child;
-    }
+function makeBadge(text: string): HTMLSpanElement {
+  const badge = document.createElement("span");
+  badge.setAttribute("data-goal-injected", "badge");
+  badge.style.cssText =
+    "display:inline-flex;align-items:center;gap:3px;align-self:flex-start;font-size:10px;line-height:14px;padding:0 6px;margin-bottom:4px;border-radius:6px;border:1px solid currentColor;opacity:0.75;user-select:none;";
+  badge.innerHTML = `${TARGET_SVG}<span></span>`;
+  (badge.lastElementChild as HTMLSpanElement).textContent = text;
+  return badge;
+}
+
+function applyIndicator(row: HTMLElement): void {
+  clearInjections(row);
+  if (config.indicator === "none") {
+    return;
   }
-  host.appendChild(caption);
+  const bubble = findBubble(row);
+  if (config.indicator === "badge") {
+    const badge = makeBadge(config.badgeText);
+    if (bubble) {
+      // Inside the bubble, above the objective text — the bubble is a column
+      // flex container, so a prepended chip sits as its own line.
+      bubble.insertBefore(badge, bubble.firstChild);
+    } else {
+      row.appendChild(badge);
+    }
+    return;
+  }
+  // caption: immediately after the bubble inside its parent — the wrapper is
+  // a column flex, so the caption tucks right under the bubble instead of
+  // drifting to the bottom of the row container.
+  const caption = makeCaption(config.captionText);
+  if (bubble && bubble.parentElement) {
+    bubble.parentElement.insertBefore(caption, bubble.nextSibling);
+  } else {
+    row.appendChild(caption);
+  }
 }
 
 function scan(): void {
@@ -109,40 +197,31 @@ function scan(): void {
     if (!isKickoffRow(row)) {
       continue;
     }
-    // Strip whenever the marker is still present, not just on first sight:
-    // rows seen while hideGoalPrefix was OFF get stripped when it turns ON.
-    // The regex no-ops on already-stripped rows (marker absent). Turning the
-    // setting back OFF cannot un-strip text already removed — stripping is
-    // one-way within a page session.
-    if (copy.hidePrefix) {
+    // Prefix strip is bidirectional: strip records cache the original text
+    // nodes, so toggling the setting off restores the verbatim command.
+    if (config.hidePrefix) {
       stripMarkerTextNodes(row);
+    } else {
+      restoreMarkerTextNodes(row);
     }
+    // Indicator re-application is cheap (idempotent clear+insert) and keeps
+    // every visible row in sync with the current style selection.
+    applyIndicator(row);
     row.setAttribute("data-goal-processed", "true");
-    // Caption injection runs for already-processed rows too: it is idempotent
-    // and covers the off→on toggle after the row was first seen.
-    injectCaption(row);
-  }
-  // Caption retraction pass: rows injected while the caption was ON lose it
-  // when the user turns it off. Cheap: only runs while captions are disabled.
-  if (!copy.showCaption) {
-    for (const stale of Array.from(scroller.querySelectorAll("[data-goal-injected]"))) {
-      stale.remove();
-    }
   }
 }
 
 /**
  * Idempotent. Called from components that mount per visible agent (footer,
- * pill) — the first caller wins; later calls update the caption copy.
+ * pill) — the first caller starts the machinery; later calls update the
+ * config and re-apply it to visible rows immediately.
  */
-export function startKickoffInjection(nextCopy: KickoffCaptionCopy): void {
+export function startKickoffInjection(nextConfig: KickoffInjectorConfig): void {
   if (Platform.OS !== "web" || typeof document === "undefined") {
     return;
   }
-  copy = nextCopy;
+  config = nextConfig;
   if (observer) {
-    // Settings changed after startup: re-scan so caption toggles apply to
-    // rows already processed (the retraction pass inside scan handles it).
     scan();
     return;
   }

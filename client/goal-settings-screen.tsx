@@ -105,13 +105,18 @@ export function GoalSettingsScreen({ theme }: PluginSurfaceProps) {
                 );
               }}
             />
-            <SettingsSwitch
-              label={t("settings.showSentCaptionLabel")}
-              hint={t("settings.showSentCaptionHint")}
-              value={settings.values.showSentCaption}
+            <SettingsSelect
+              label={t("settings.sentIndicatorStyleLabel")}
+              hint={t("settings.sentIndicatorStyleHint")}
+              value={settings.values.sentIndicatorStyle}
+              options={[
+                { label: t("settings.indicatorCaption"), value: "caption" },
+                { label: t("settings.indicatorBadge"), value: "badge" },
+                { label: t("settings.indicatorNone"), value: "none" },
+              ]}
               onValueChange={(value) => {
                 void settings.save(
-                  { ...settings.values, showSentCaption: value },
+                  { ...settings.values, sentIndicatorStyle: value },
                   settings["revision"],
                 );
               }}

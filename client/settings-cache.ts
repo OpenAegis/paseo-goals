@@ -12,7 +12,7 @@ let current: GoalSettings = {
   instructionsDisplay: "chip",
   statusPosition: "pill",
   hideGoalPrefix: true,
-  showSentCaption: true,
+  sentIndicatorStyle: "caption",
   language: "auto",
   counterStyle: "fraction",
   showStatusText: true,

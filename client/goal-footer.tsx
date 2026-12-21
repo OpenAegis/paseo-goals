@@ -115,6 +115,12 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       node.style.left = `${rect.left}px`;
       node.style.top = `${rect.top}px`;
       node.style.width = `${rect.width}px`;
+      // Without a z-index the fixed card sits at z=0 and any later sibling in
+      // the composer column (pills, input chrome) paints above it — the card
+      // looks fine but its buttons can't be clicked because the overlapping
+      // divs swallow the hit test. Composer chrome in this app stacks in the
+      // low hundreds at most; 500 keeps us above it without fighting modals.
+      node.style.zIndex = "500";
     };
     const clear = () => {
       placeholder.remove();
@@ -127,6 +133,7 @@ function useFixedPinning(ref: { current: unknown }, active: boolean): void {
       node.style.left = "";
       node.style.top = "";
       node.style.width = "";
+      node.style.zIndex = "";
     };
     apply();
     const interval = window.setInterval(apply, 500);
@@ -159,14 +166,15 @@ export function GoalFooter({ agentId, theme }: PluginChatFooterItemProps) {
   // small caption INSIDE the native row. Runs per-agent but the singleton is
   // idempotent; the copy simply refreshes with the active locale.
   const hideGoalPrefix = settings.status === "ready" ? settings.values.hideGoalPrefix : true;
-  const showSentCaption = settings.status === "ready" ? settings.values.showSentCaption : true;
+  const sentIndicatorStyle = settings.status === "ready" ? settings.values.sentIndicatorStyle : "caption";
   useEffect(() => {
     startKickoffInjection({
-      sentAsGoal: t("kickoff.sentAsGoal"),
+      captionText: t("kickoff.sentAsGoal"),
+      badgeText: t("kickoff.badgeLabel"),
       hidePrefix: hideGoalPrefix,
-      showCaption: showSentCaption,
+      indicator: sentIndicatorStyle,
     });
-  }, [t, hideGoalPrefix, showSentCaption]);
+  }, [t, hideGoalPrefix, sentIndicatorStyle]);
 
   const cardStyle = {
     flexDirection: "row" as const,
