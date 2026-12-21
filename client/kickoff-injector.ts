@@ -5,16 +5,16 @@ import { Platform } from "react-native";
  *
  * The plugin never transforms the `/goal` user message — the host renders it
  * as a 100% native bubble, and any transformer could only replace the row
- * wholesale. But the verbatim text carries a machine-readable marker
- * (`🎯 /goal …`) and the send stamps a `goal-kickoff:` messageId, so this
+ * wholesale. The verbatim text carries the `/goal` command prefix, and the
+ * send stamps a `goal-kickoff:` messageId, so this
  * module scans the live DOM, finds the rows by id, and rewrites them in
  * place: optionally strips the command text (bidirectional — the original
  * text nodes are cached, so toggling the setting back restores the verbatim
  * command), and injects the goal indicator (caption line next to the bubble,
- * or a badge chip inside it). Because row identity and marker both live in
- * the native message, injection composes with other plugins: even when a
- * competing transformer restyles the bubble, the text nodes are the real
- * ones (verified against beautiful-chat).
+ * or a badge chip inside it). Because row identity lives in the native
+ * message id (never in the text), injection composes with other plugins:
+ * even when a competing transformer restyles the bubble, the text nodes are
+ * the real ones (verified against beautiful-chat).
  *
  * React-safety trade playbook, same as the pinned card:
  * - React re-renders a message row only when its own data changes; nudge
@@ -29,7 +29,7 @@ export type SentIndicator = "caption" | "badge" | "none";
 export interface KickoffInjectorConfig {
   captionText: string;
   badgeText: string;
-  /** Strip the `🎯 /goal` prefix from kickoff bubbles (restorable). */
+  /** Strip the `/goal` command text from kickoff bubbles (restorable). */
   hidePrefix: boolean;
   /** Caption below the bubble, badge chip inside it, or nothing. */
   indicator: SentIndicator;
@@ -196,7 +196,7 @@ function applyIndicator(row: HTMLElement): void {
   const bubble = findBubble(row);
   if (config.indicator === "badge") {
     const badge = makeBadge(config.badgeText);
-    // Inline at the position the 🎯 marker used to occupy: directly before
+    // Inline at the position the command used to occupy: directly before
     // the first objective text node, inside its own parent — the badge rides
     // the first line of the objective instead of taking a line of its own.
     const anchor = firstObjectiveTextNode(row);

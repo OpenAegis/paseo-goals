@@ -154,13 +154,13 @@ export function GoalStatusPreview({
           {t("preview.transcriptLabel")}
         </Text>
         {(() => {
-          // Kickoff bubble preview: the user's own message carries the 🎯
-          // marker verbatim; the two settings transform it live, exactly as
-          // the DOM injector does in the real transcript.
+          // Kickoff bubble preview: the user's own message renders verbatim;
+          // the two settings transform it live, exactly as the DOM injector
+          // does in the real transcript.
           const hidePrefix = settings.status === "ready" ? settings.values.hideGoalPrefix : true;
           const indicator = settings.status === "ready" ? settings.values.sentIndicatorStyle : "caption";
-          const verbatim = `🎯 ${t("preview.userMessage")}`;
-          const stripped = verbatim.replace(/^🎯\s*\/goal\b[ \t]*/, "");
+          const verbatim = t("preview.userMessage");
+          const stripped = verbatim.replace(/^\s*\/goal\b[ \t]*/, "");
           return (
             <View>
               <MockBubble
