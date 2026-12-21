@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineAgentTool, type PluginHandlerContext } from "@getpaseo/plugin/server";
-import { blockGoalByAgent, clearGoal, completeGoalByAgent, pauseGoal, resumeGoal, setGoal, showStatus, updateGoal } from "./engine";
+import { blockGoalByAgent, clearGoal, completeGoalByAgent, pauseGoal, resumeGoal, setGoal as engineSetGoal, showStatus, updateGoal } from "./engine";
 
 type Paseo = PluginHandlerContext["paseo"];
 
@@ -126,7 +126,6 @@ export const resumeGoalTool = defineAgentTool({
   },
 });
 
-import { setGoal as engineSetGoal } from "./engine";
 
 function setGoalNoKickoff(
   paseo: Paseo,
