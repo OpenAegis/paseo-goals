@@ -132,3 +132,115 @@ test("malformed --cron rejected at parse time", () => {
   const ok = parseGoalCommand('--cron "0 9 * * *" test');
   expect(ok.action).toBe("schedule");
 });
+
+// --- state persistence ---
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+function freshStateEnv() {
+  const dir = mkdtempSync(join(tmpdir(), "goalstate-"));
+  const file = join(dir, "state.json");
+  process.env.GOAL_COMMAND_STATE_FILE = file;
+  return { dir, file };
+}
+
+async function importStateFresh() {
+  // cache-bust the module so `cache` and STATE_PATH re-resolve per test
+  const mod = await import(`./server/state.ts?test=${Math.random().toString(36).slice(2)}`);
+  return mod as typeof import("./server/state");
+}
+
+function testGoal(agentId: string, objective = "probe") {
+  return {
+    agentId,
+    objective,
+    status: "active" as const,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    nudges: 0,
+    maxNudges: 0,
+    consecutiveFailures: 0,
+  };
+}
+
+test("state: put then get round-trips", async () => {
+  const { file } = freshStateEnv();
+  const state = await importStateFresh();
+  await state.putGoal(testGoal("a1"));
+  const got = await state.getGoal("a1");
+  expect(got?.objective).toBe("probe");
+  expect(existsSync(file)).toBe(true);
+});
+
+test("state: corrupt file recovers to empty, does not throw", async () => {
+  const { file } = freshStateEnv();
+  writeFileSync(file, "{not json!!!");
+  const state = await importStateFresh();
+  const goals = await state.listGoals();
+  expect(goals).toEqual([]);
+});
+
+test("state: wrong shape file recovers to empty", async () => {
+  const { file } = freshStateEnv();
+  writeFileSync(file, JSON.stringify({ version: 99, goals: "nope" }));
+  const state = await importStateFresh();
+  expect(await state.getGoal("x")).toBeNull();
+});
+
+test("state: removeGoal returns the removed goal and deletes it", async () => {
+  freshStateEnv();
+  const state = await importStateFresh();
+  await state.putGoal(testGoal("a1"));
+  const removed = await state.removeGoal("a1");
+  expect(removed?.agentId).toBe("a1");
+  expect(await state.getGoal("a1")).toBeNull();
+});
+
+test("state: no tmp file litter after write", async () => {
+  const { dir } = freshStateEnv();
+  const state = await importStateFresh();
+  await state.putGoal(testGoal("a1"));
+  const litter = require("node:fs").readdirSync(dir).filter((f: string) => f.endsWith(".tmp"));
+  expect(litter).toEqual([]);
+});
+
+test("state: concurrent puts both survive", async () => {
+  freshStateEnv();
+  const state = await importStateFresh();
+  await Promise.all([state.putGoal(testGoal("a1", "one")), state.putGoal(testGoal("a2", "two"))]);
+  expect((await state.listGoals()).length).toBe(2);
+});
+
+// --- messages contract ---
+test("messages: continue message carries objective, counter and tool-hook protocol", async () => {
+  const { buildContinueMessage } = await import("./server/messages.ts");
+  const msg = buildContinueMessage({ ...testGoal("x", "ship it"), maxNudges: 5 }, 3);
+  expect(msg).toContain('Continue toward the goal: "ship it"');
+  expect(msg).toContain("(auto-continue 3/5)");
+  expect(msg).toContain("complete_goal tool");
+  expect(msg).toContain("block_goal tool");
+  expect(msg).toContain("NEVER write <goal-complete/>");
+});
+
+test("messages: unlimited counter omits the slash", async () => {
+  const { buildContinueMessage } = await import("./server/messages.ts");
+  const msg = buildContinueMessage({ ...testGoal("x"), maxNudges: 0 }, 7);
+  expect(msg).toContain("(auto-continue 7)");
+  expect(msg).not.toContain("7/0");
+});
+
+test("messages: instructions never contain CJK (agent-facing English-only)", async () => {
+  const { buildGoalInstructions, buildContinueMessage, buildScheduledPrompt } = await import("./server/messages.ts");
+  const cjk = /[一-鿿]/;
+  expect(cjk.test(buildGoalInstructions(testGoal("x", "目标中文也行")).replace("目标中文也行", ""))).toBe(false);
+  expect(cjk.test(buildContinueMessage(testGoal("x", "目标"), 1).replace("目标", ""))).toBe(false);
+  expect(cjk.test(buildScheduledPrompt("x"))).toBe(false);
+});
+
+test("messages: scheduled prompt carries the full protocol", async () => {
+  const { buildScheduledPrompt } = await import("./server/messages.ts");
+  const p = buildScheduledPrompt("deploy watch");
+  expect(p).toContain("Objective: deploy watch");
+  expect(p).toContain("block_goal tool");
+});

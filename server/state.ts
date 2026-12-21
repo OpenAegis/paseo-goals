@@ -32,11 +32,27 @@ async function readState(): Promise<StateFile> {
   return { version: 1, goals: {} };
 }
 
+// The in-flight load is cached as a PROMISE, not just its result: two
+// concurrent first-time mutations must share ONE state object. Caching only
+// the resolved value lets both callers pass the null check, each reads its
+// own copy, and the two writes land in different objects — one goal
+// silently lost (observed in tests: concurrent puts, only one survived).
+let loading: Promise<StateFile> | null = null;
 async function loadState(): Promise<StateFile> {
-  if (!cache) {
-    cache = await readState();
+  if (cache) {
+    return cache;
   }
-  return cache;
+  if (!loading) {
+    loading = readState()
+      .then((state) => {
+        cache = state;
+        return state;
+      })
+      .finally(() => {
+        loading = null;
+      });
+  }
+  return loading;
 }
 
 function persist(state: StateFile): Promise<void> {
