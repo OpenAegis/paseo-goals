@@ -259,12 +259,12 @@ export function startKickoffInjection(nextConfig: KickoffInjectorConfig): void {
     return;
   }
   scan();
-  // Observe only inside the chat scroller — mutations elsewhere (toasts,
-  // overlays, composer typing) never affect kickoff rows. And reentrancy is
-  // impossible: scan() is idempotent, so our own mutations converge.
+  // Observe the body, not the scroller: the host REBUILDS the scroller
+  // element on workspace/page navigation, and an observer bound to the dead
+  // node never fires again — switching away and back left rows bare. Body
+  // is immortal. Reentrancy converges because scan() is idempotent.
   observer = new MutationObserver(() => scan());
-  const scroller = document.querySelector('[data-testid="agent-chat-scroll"]');
-  observer.observe(scroller ?? document.body, { childList: true, subtree: true });
+  observer.observe(document.body, { childList: true, subtree: true });
   // Virtualized rows can remount outside observer timing windows; a slow
   // periodic pass is the cheap safety net.
   interval = setInterval(scan, 2000);
