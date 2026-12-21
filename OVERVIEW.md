@@ -1,43 +1,11 @@
-# Goal Command
+Goal Command gives Paseo agents persistent goals. Type `/goal finish the migration` and the agent keeps working across turns: after every turn the plugin checks its output, and unless the agent finished or reported itself blocked it automatically sends a continuation, until the work is done or your optional `--max=N` cap is reached. Auto-continue is unlimited by default. Scheduled forms like `/goal --every 30m check the deploy queue` register a real recurring schedule that starts a fresh agent run on that cadence.
 
-Persistent goals for Paseo agents — `/goal <objective>` keeps the agent working across turns until done, blocked, or capped. Plus recurring scheduled goals on a cadence.
+Agents finish by calling their complete_goal tool only when everything is done, or block_goal with a reason only when truly stuck. Tool calls instead of text tags keep the chat clean and make misuse structurally impossible. When a goal ends, a card lands in the chat with the outcome and the reason, plus a system notification.
 
-## What you get
+The chat stays native. Your `/goal` message renders as an ordinary bubble, the instructions travel as an attachment the agent receives without cluttering the timeline, and continuation messages never render at all. A small badge or caption marks the kickoff bubble (optional, in settings). A live status card above the composer shows state and progress with one-click pause, resume, edit and clear, and a Goals screen lists every agent's goal with jump-to-agent buttons. Failed turns retry automatically; three failures in a row pause the goal instead of burning your continuation budget.
 
-**Set it and forget it.** `/goal finish the migration` stores a goal for the current agent. After every turn the plugin inspects the agent's output: no completion hook → it automatically sends "continue" until the agent finishes, reports blocked, or hits your optional `--max=N` cap. Unlimited by default.
+Settings control where the status card lives (composer pill, pinned above the composer, or chat footer), how instructions are delivered, the bubble indicator style, counter and density options, and the picker language.
 
-**Clean chat.** Your `/goal` message renders as a completely native bubble — verbatim, never transformed. The goal instructions travel as an attachment that reaches the agent without cluttering the timeline. A DOM injector adds a small goal badge or caption to the kickoff bubble (optional, in settings), and auto-continue messages never render at all.
+Goal Command works entirely on your own Paseo host. It stores goal state in one JSON file under ~/.paseo/plugin-state, reads agents' timeline output to detect completion, and sends continuation messages to the agents you point it at. For scheduled goals it runs the paseo CLI as a subprocess. It makes no network requests of its own and reads no credentials or other plugins' data.
 
-**Live status.** A card pinned above the composer (or in the footer, your choice) shows status, auto-continue count, and one-click pause/resume/edit/clear. The Goals screen lists every agent's goal with jump-to-agent buttons.
-
-**Lifecycle.** `/goal status` / `pause` / `resume` / `clear` — or use the card buttons. Failed turns retry automatically; three consecutive failures pause the goal honestly instead of burning your nudge budget.
-
-**Scheduled goals.** `/goal --every 30m check the deploy queue` or `/goal --cron "0 9 * * *" write the daily digest` registers a real `paseo schedule` — each firing spawns a fresh agent run with the objective. Cadences are validated at parse time so you can't write a schedule cron can't represent.
-
-**Honest protocol.** Agents finish by calling their `complete_goal` tool only when everything is done, `block_goal` with a reason only when truly stuck — tool calls, never text tags, so the chat stays clean and misuse is structurally impossible. The moment a goal ends, a card lands in the chat with the outcome (and the reason, for blocked goals) plus a system notification.
-
-## Commands
-
-```
-/goal <objective>                         set/replace goal, unlimited auto-continue
-/goal --max=10 <objective>                capped auto-continue
-/goal status | pause | resume | clear     lifecycle
-/goal --every 30m <objective>             recurring scheduled goal
-/goal --cron "0 9 * * *" <objective>      cron scheduled goal
-/goal                                     open the Goals screen
-```
-
-Schedule flags: `--timezone`, `--name`, `--provider`, `--mode`, `--cwd`, `--max-runs`, `--expires-in`.
-
-## Data access
-
-Goal Command works entirely on your own Paseo host. It persists goal state to one JSON file
-(`~/.paseo/plugin-state/goal-command.json`, atomic writes), reads agents' timeline output to
-detect completion, and sends continuation messages to the agents you point it at. For
-`--every`/`--cron` scheduled goals it invokes the `paseo` CLI (`paseo schedule create`) as a
-subprocess. It makes no network requests of its own and reads no credentials, environment
-variables, or other plugins' data.
-
-## Requirements
-
-Paseo >= 0.22.1. The `paseo` CLI on PATH is needed only for `--every`/`--cron` scheduled goals.
+Requires Paseo 0.22.1 or later. The paseo CLI on PATH is needed only for --every and --cron scheduled goals.

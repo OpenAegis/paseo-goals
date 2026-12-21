@@ -6,8 +6,8 @@
     "paseo": ">=0.22.1"
   },
   "media": [
-    "https://raw.githubusercontent.com/OpenAegis/paseo-goal-mode/main/images/composer-card.png",
-    "https://raw.githubusercontent.com/OpenAegis/paseo-goal-mode/main/images/terminal-card.png",
-    "https://raw.githubusercontent.com/OpenAegis/paseo-goal-mode/main/images/settings.png"
+    "images/composer-card.png",
+    "images/terminal-card.png",
+    "images/settings.png"
   ]
 }
