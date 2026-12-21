@@ -160,8 +160,8 @@ export default function contribute(client: PluginClientContext) {
       const messageId = item.messageId ?? "";
       // The kickoff user message is NEVER transformed: replacing it would
       // sacrifice the native bubble (transforms can only emit plugin items,
-      // never augment the native row). The 🎯 prefix the server prepends is
-      // the goal marker inside the native bubble — exactly where it belongs.
+      // never augment the native row). Row identity comes from the
+      // goal-kickoff messageId — no visible marker needed anywhere.
       // Auto-continue messages are noise: remove them entirely from the
       // timeline. The agent still receives the full instruction text; only
       // the chat display is dropped. Two matches: the tagged messageId, and

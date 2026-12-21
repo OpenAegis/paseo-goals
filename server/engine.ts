@@ -53,19 +53,18 @@ async function sendToAgent(paseo: Paseo, agentId: string, text: string, options?
 }
 
 /**
- * Kickoff send: the user's verbatim text prefixed with a "🎯 " marker is the
- * message body. The bubble is never transformed — it renders as a 100%
- * native user row — and the client-side DOM injector rewrites it in place:
- * strips the command text and injects the caption. The `goal-kickoff:`
- * messageId gives the injector a stripping-proof row identity (the host
- * stamps rows with the message id). Agents are told to ignore the prefix
- * when adopting the objective (see instructions attachment). The full goal
- * instructions travel as a text/plain attachment in chip mode.
+ * Kickoff send: the user's verbatim text IS the message body — the bubble
+ * renders as a 100% native user row, never transformed. The client-side DOM
+ * injector rewrites it in place: strips the `/goal` command text and injects
+ * the goal indicator. The `goal-kickoff:` messageId gives the injector a
+ * stripping-proof row identity (the host stamps rows with the message id),
+ * which is why no emoji marker is needed anywhere. The full goal instructions
+ * travel as a text/plain attachment in chip mode.
  */
 async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText: string): Promise<boolean> {
   const instructions = buildGoalInstructions(goal);
   const messageId = `goal-kickoff:${agentId}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const displayText = `🎯 ${sourceText}`;
+  const displayText = sourceText;
   // instructionsDisplay is a DELIVERY setting, as the settings UI describes:
   // chip → instructions ride as a chat-history attachment (verbatim bubble);
   // hidden → nothing extra (the agent picks the protocol up from the first
@@ -88,7 +87,6 @@ async function sendKickoff(paseo: Paseo, agentId: string, goal: Goal, sourceText
           mimeType: "text/plain",
           text: instructions,
           title: "Goal instructions",
-          contextKind: "chat_history",
         },
       ],
     });
@@ -293,13 +291,13 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
   };
 
   if (objective.length === 0) {
-    return fail("Missing objective · 缺少目标内容");
+    return fail("Missing objective");
   }
   if (!spec.every && !spec.cron) {
-    return fail("Scheduled goals need --every or --cron · 定时目标需要 --every 或 --cron");
+    return fail("Scheduled goals need --every or --cron");
   }
   if (spec.every && spec.cron) {
-    return fail("Use either --every or --cron, not both · --every 与 --cron 只能选一个");
+    return fail("Use either --every or --cron, not both");
   }
 
   const args = ["schedule", "create"];
@@ -319,7 +317,7 @@ export async function scheduleGoal(paseo: Paseo, input: ScheduleGoalInput): Prom
     ({ stdout } = await execCommand("paseo", args));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return fail(`paseo schedule create failed: ${message} · 定时创建失败：需要 paseo CLI 在 PATH 中`);
+    return fail(`paseo schedule create failed: ${message}`);
   }
 
   let id: string | null = null;

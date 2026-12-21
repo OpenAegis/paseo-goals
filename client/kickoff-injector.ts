@@ -56,7 +56,7 @@ const TARGET_SVG =
 /** Per-row strip memory so hideGoalPrefix can round-trip. */
 const stripMemory = new WeakMap<HTMLElement, StripRecord>();
 
-const MARKER_STRIP_RE = /^(\s*)🎯\s*\/goal\b[ \t]*/;
+const MARKER_STRIP_RE = /^(\s*)\/goal\b[ \t]*/;
 
 function isKickoffRow(row: HTMLElement): boolean {
   // Identity comes from the message id, not text content: kickoff sends
@@ -153,10 +153,28 @@ function makeBadge(text: string): HTMLSpanElement {
   const badge = document.createElement("span");
   badge.setAttribute("data-goal-injected", "badge");
   badge.style.cssText =
-    "display:inline-flex;align-items:center;gap:3px;align-self:flex-start;font-size:10px;line-height:14px;padding:0 6px;margin-bottom:4px;border-radius:6px;border:1px solid currentColor;opacity:0.75;user-select:none;white-space:nowrap;flex-shrink:0;";
+    "display:inline-flex;align-items:center;gap:2px;font-size:10px;line-height:14px;padding:0 5px;margin-right:5px;border-radius:6px;border:1px solid currentColor;opacity:0.75;user-select:none;white-space:nowrap;vertical-align:middle;";
   badge.innerHTML = `${TARGET_SVG}<span></span>`;
   (badge.lastElementChild as HTMLSpanElement).textContent = text;
   return badge;
+}
+
+
+/** The first meaningful text node inside a kickoff row — the objective text
+ * (or what remains of it after the command strip). Skips timestamps and
+ * injected content. */
+function firstObjectiveTextNode(row: HTMLElement): Text | null {
+  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    const value = (n.nodeValue ?? "").trim();
+    if (value.length < 2) continue;
+    if (/^\d{1,2}:\d{2}/.test(value)) continue; // timestamps
+    const parent = (n as Text).parentElement;
+    if (parent && parent.closest("[data-goal-injected]")) continue;
+    return n as Text;
+  }
+  return null;
 }
 
 function applyIndicator(row: HTMLElement): void {
@@ -178,9 +196,13 @@ function applyIndicator(row: HTMLElement): void {
   const bubble = findBubble(row);
   if (config.indicator === "badge") {
     const badge = makeBadge(config.badgeText);
-    if (bubble) {
-      // Inside the bubble, above the objective text — the bubble is a column
-      // flex container, so a prepended chip sits as its own line.
+    // Inline at the position the 🎯 marker used to occupy: directly before
+    // the first objective text node, inside its own parent — the badge rides
+    // the first line of the objective instead of taking a line of its own.
+    const anchor = firstObjectiveTextNode(row);
+    if (anchor && anchor.parentElement) {
+      anchor.parentElement.insertBefore(badge, anchor);
+    } else if (bubble) {
       bubble.insertBefore(badge, bubble.firstChild);
     } else {
       row.appendChild(badge);

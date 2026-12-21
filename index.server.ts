@@ -133,7 +133,6 @@ export default function contribute(server: PluginServerContext) {
             text: [
               `[goal-command] This message carries a NEW GOAL: "${queryObjective}"`,
               "Call your add_goal tool now with exactly this objective, then start working toward it.",
-              `本条消息附带新目标：「${queryObjective}」。请立即用 add_goal 工具按此目标设定，然后开始推进。`,
             ].join("\n"),
             resourceType: "goal",
             contextKind: "chat_history",
