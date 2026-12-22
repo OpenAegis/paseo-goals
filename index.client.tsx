@@ -25,7 +25,7 @@ import { z } from "zod";
 
 import { goalAttachmentSource } from "./client/attachment";
 
-const SCREEN_ID = "goal-command";
+const SCREEN_ID = "goals";
 
 /**
  * Content fallback recognizing auto-continue messages written before
@@ -86,7 +86,7 @@ async function submitGoalCommand(context: PluginAgentCommandContext & { args: st
         return;
     }
   } catch (error) {
-    console.error(`[goal-command] slash command failed: ${String(error)}`);
+    console.error(`[goals] slash command failed: ${String(error)}`);
   }
 }
 

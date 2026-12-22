@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const GOAL_ITEM_KIND = "goal-command";
+export const GOAL_ITEM_KIND = "goals";
 export const GOAL_ITEM_VERSION = 1;
 /** 0 means unlimited auto-continue. */
 export const DEFAULT_MAX_NUDGES = 0;

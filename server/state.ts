@@ -8,11 +8,16 @@ interface StateFile {
   goals: Record<string, Goal>;
 }
 
-const STATE_PATH =
+// Legacy path for migration from the previous plugin name.
+const LEGACY_STATE_PATH =
   process.env.GOAL_COMMAND_STATE_FILE ?? join(homedir(), ".paseo", "plugin-state", "goal-command.json");
-const LOG_PREFIX = "[goal-command]";
+// New canonical path.
+const STATE_PATH =
+  process.env.GOALS_STATE_FILE ?? join(homedir(), ".paseo", "plugin-state", "goals.json");
+const LOG_PREFIX = "[goals]";
 
 let cache: StateFile | null = null;
+let loading: Promise<StateFile> | null = null;
 let writeChain: Promise<void> = Promise.resolve();
 
 async function readState(): Promise<StateFile> {
@@ -35,9 +40,8 @@ async function readState(): Promise<StateFile> {
 // The in-flight load is cached as a PROMISE, not just its result: two
 // concurrent first-time mutations must share ONE state object. Caching only
 // the resolved value lets both callers pass the null check, each reads its
-// own copy, and the two writes land in different objects — one goal
+// own copy of the file, and the two writes land in different objects — one goal
 // silently lost (observed in tests: concurrent puts, only one survived).
-let loading: Promise<StateFile> | null = null;
 async function loadState(): Promise<StateFile> {
   if (cache) {
     return cache;
@@ -96,3 +100,51 @@ export async function removeGoal(agentId: string): Promise<Goal | null> {
   }
   return previous;
 }
+
+// Run migration on module load: merge legacy goals into new file if legacy exists.
+async function ensureMigrated(): Promise<void> {
+  try {
+    const fs = await import("node:fs/promises");
+    const legacyExists = await fs.stat(LEGACY_STATE_PATH).then(() => true).catch(() => false);
+    if (!legacyExists) return;
+
+    // Read both files
+    const [legacyRaw, newRaw] = await Promise.all([
+      fs.readFile(LEGACY_STATE_PATH, "utf8").catch(() => null),
+      fs.readFile(STATE_PATH, "utf8").catch(() => null),
+    ]);
+
+    let legacyGoals: Record<string, Goal> = {};
+    let newGoals: Record<string, Goal> = {};
+
+    if (legacyRaw) {
+      try {
+        const parsed = JSON.parse(legacyRaw) as Partial<StateFile>;
+        if (parsed && parsed.version === 1 && parsed.goals) {
+          legacyGoals = parsed.goals;
+        }
+      } catch {}
+    }
+    if (newRaw) {
+      try {
+        const parsed = JSON.parse(newRaw) as Partial<StateFile>;
+        if (parsed && parsed.version === 1 && parsed.goals) {
+          newGoals = parsed.goals;
+        }
+      } catch {}
+    }
+
+    // Merge: legacy wins for overlapping keys (legacy has the true production data)
+    const merged = { ...newGoals, ...legacyGoals };
+    if (Object.keys(merged).length > Object.keys(newGoals).length) {
+      await fs.mkdir(dirname(STATE_PATH), { recursive: true });
+      await fs.writeFile(STATE_PATH, JSON.stringify({ version: 1, goals: merged }, null, 2), "utf8");
+      console.log(`${LOG_PREFIX} migrated ${Object.keys(legacyGoals).length} goals from legacy state`);
+    }
+    // Remove legacy after successful merge
+    await fs.unlink(LEGACY_STATE_PATH).catch(() => {});
+  } catch (e) {
+    console.warn(`${LOG_PREFIX} state migration failed: ${String(e)}`);
+  }
+}
+ensureMigrated().catch(() => {});

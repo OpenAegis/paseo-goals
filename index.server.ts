@@ -26,7 +26,7 @@ import { goalSettings } from "./shared/settings";
 import { goalSearchRpc } from "./shared/attachment";
 import { GOAL_AGENT_TOOLS } from "./server/tools";
 
-const LOG_PREFIX = "[goal-command]";
+const LOG_PREFIX = "[goals]";
 
 // Server-rendered picker rows need a language, but the RPC context carries no
 // locale. Clients report theirs once; `auto` mode persists the first report,
@@ -131,7 +131,7 @@ export default function contribute(server: PluginServerContext) {
             subtitle: zh() ? "发送后接收者立即开始推进" : "the receiving agent starts on send",
             url: "paseo://goal/new",
             text: [
-              `[goal-command] This message carries a NEW GOAL: "${queryObjective}"`,
+              `[goals] This message carries a NEW GOAL: "${queryObjective}"`,
               "Call your add_goal tool now with exactly this objective, then start working toward it.",
             ].join("\n"),
             resourceType: "goal",

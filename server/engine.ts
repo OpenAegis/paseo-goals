@@ -18,7 +18,7 @@ import type { PluginSettings } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import type { goalSettingsSchema } from "../shared/settings";
 
-const LOG_PREFIX = "[goal-command]";
+const LOG_PREFIX = "[goals]";
 const OBJECTIVE_LIMIT = 4000;
 
 let settingsHandle: PluginSettings<typeof goalSettingsSchema> | null = null;

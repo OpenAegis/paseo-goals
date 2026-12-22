@@ -9,7 +9,7 @@ export const goalText = defineTranslations({
           "<objective> | status | pause | resume | clear | --max=N <objective> | --every 30m [--cron expr] [--name n] [--provider p] [--cwd d] [--max-runs n] [--expires-in d] <objective>",
         screenTitle: "Goals",
         sidebarLabel: "Goals",
-        commandCenterTitle: "Goal Command",
+        commandCenterTitle: "Goals",
       },
       status: {
         active: "active",
@@ -41,7 +41,7 @@ export const goalText = defineTranslations({
         cancel: "Cancel",
       },
       settings: {
-        title: "Goal Command",
+        title: "Goals",
         languageLabel: "Language",
         languageHint: "Auto follows your app language (detected once); picker rows and server-rendered labels use it.",
         languageAuto: "Auto-detect",
@@ -146,7 +146,7 @@ export const goalText = defineTranslations({
         cancel: "取消",
       },
       settings: {
-        title: "目标命令",
+        title: "目标",
         languageLabel: "语言",
         languageHint: "自动跟随应用语言（只检测一次并持久化）；picker 列表与服务端渲染的文案使用此语言。",
         languageAuto: "自动检测",

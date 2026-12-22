@@ -1,4 +1,4 @@
-# Goal Command
+# Goals
 
 Real goal mode for Paseo: an agent keeps working on one objective across turns until it finishes, gets blocked, or hits a limit — plus recurring scheduled goals on a cadence.
 
@@ -61,4 +61,4 @@ Scheduled goals are independent of the goal state file: each schedule firing spa
 
 ## State
 
-Goals persist in `~/.paseo/plugin-state/goal-command.json` (atomic tmp+rename writes, cached in memory). Override the path with `GOAL_COMMAND_STATE_FILE`.
+Goals persist in `~/.paseo/plugin-state/goals.json` (atomic tmp+rename writes, cached in memory). Override the path with `GOALS_STATE_FILE`.

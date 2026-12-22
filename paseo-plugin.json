@@ -1,6 +1,6 @@
 {
-  "id": "goal-command",
-  "name": "Goal Command",
+  "id": "goals",
+  "name": "Goals",
   "description": "Persistent per-agent goals with automatic continuation, lifecycle management, and recurring scheduled goals — all from the /goal slash command.",
   "requirements": {
     "paseo": ">=0.22.1"
