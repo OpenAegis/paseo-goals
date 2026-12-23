@@ -1,7 +1,7 @@
 import { useSettings, useTranslation } from "@getpaseo/plugin/client";
 import { ComposerPill, Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import type { Goal } from "../shared/goal";
 import { goalSettings, type InstructionsDisplay } from "../shared/settings";
 import { goalText } from "./i18n";
@@ -85,6 +85,12 @@ export function GoalStatusPreview({
     consecutiveFailures: 0,
   }));
   const [editing, setEditing] = useState(false);
+
+  // pinned pins the card fixed just above the composer only on web; on
+  // native there is no pinned hook so it degrades to the footer placement —
+  // mirror that exactly in the preview so settings match the real client.
+  const effectivePosition =
+    position === "pinned" && Platform.OS !== "web" ? "footer" : position;
 
   const row = goal ? (
     <GoalStatusRow
@@ -187,10 +193,11 @@ export function GoalStatusPreview({
           );
         })()}
         <MockBubble theme={theme} text={t("preview.assistantMessage")} />
-        {position === "footer" && card ? <View style={{ flexDirection: "row" }}>{card}</View> : null}
+        {effectivePosition === "footer" && card ? <View style={{ flexDirection: "row" }}>{card}</View> : null}
       </View>
 
       {/* Pill track */}
+      {effectivePosition !== "pill" ? null : null}
       <View
         style={{
           borderWidth: 1,
@@ -220,9 +227,13 @@ export function GoalStatusPreview({
         </View>
       </View>
 
-      {/* Pinned: in the real client the card is inserted in-flow between the
-          pill track and the input — full composer width, no overlay. */}
-      {position === "pinned" && card ? <View style={{ alignSelf: "stretch" }}>{card}</View> : null}
+      {/* Pinned: real client pins the card fixed just above the composer only
+          on web. On native there is no pinned hook, so it degrades to the
+          footer card at the tail of the transcript. Mirror that honestly. */}
+      {/* pinned on web: card pinned just above the composer */}
+      {effectivePosition === "pinned" && card ? (
+        <View style={{ alignSelf: "stretch" }}>{card}</View>
+      ) : null}
 
       {/* Composer */}
       <View

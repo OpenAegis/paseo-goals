@@ -53,7 +53,7 @@ export const goalText = defineTranslations({
         inline: "Inline in message",
         statusPositionLabel: "Goal status position",
         statusPositionHint:
-          "Pill anchors in the composer track at every scroll position; the footer card sits at the tail of the transcript, so it can sit high in a short chat.",
+          "Pill anchors in the composer track at every scroll position; the footer card sits at the tail of the transcript. Pinned is web-only (pins the card fixed just above the composer); on native it falls back to the footer card.",
         positionFooter: "Chat footer card",
         positionPill: "Composer pill",
         positionPinned: "Pinned below pill track",
@@ -158,7 +158,7 @@ export const goalText = defineTranslations({
         inline: "内联在消息中",
         statusPositionLabel: "目标状态位置",
         statusPositionHint:
-          "胶囊在任何滚动位置都锚定在输入框上方；底部卡片位于消息流末尾，聊天内容短时位置可能偏高。",
+          "胶囊在任何滚动位置都锚定在输入框上方；底部卡片位于消息流末尾。Pinned 仅 Web 生效（将卡片固定在输入框正上方）；原生端自动降级为底部卡片。",
         positionFooter: "对话底部卡片",
         positionPill: "输入框胶囊",
         positionPinned: "固定在胶囊轨下方",
