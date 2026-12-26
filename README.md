@@ -2,6 +2,8 @@
 
 English · [简体中文](README.zh-CN.md)
 
+![Goals for Paseo](images/cover.png)
+
 Give an agent a specific outcome and let it keep working across turns. Set a limit for one task, or schedule a fresh agent for recurring work.
 
 ```text

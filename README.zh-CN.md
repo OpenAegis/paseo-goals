@@ -2,6 +2,8 @@
 
 [English](README.md) · 简体中文
 
+![Goals · 让智能体持续推进目标](images/zh-CN/cover.png)
+
 把要达成的结果告诉智能体，Goals 会在每轮结束后提醒它继续推进。一次性任务可以限制续跑次数，周期性任务可以按计划启动新的智能体。
 
 ```text

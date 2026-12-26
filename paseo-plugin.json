@@ -1,12 +1,14 @@
 {
   "id": "goals",
   "name": "Goals",
+  "icon": "images/icon.png",
   "description": "Set a goal with /goal and let your Paseo agent keep working across turns, or schedule a fresh run at regular intervals.",
   "translations": {
     "zh-CN": {
       "name": "Goals（目标）",
       "description": "用 /goal 为 Paseo 智能体设置持续目标，跨轮次自动推进任务，随时暂停或恢复，也可以定时启动新任务。",
       "media": [
+        "images/zh-CN/cover.png",
         "images/zh-CN/goals.png",
         "images/zh-CN/settings.png"
       ]
@@ -16,6 +18,7 @@
     "paseo": ">=0.22.1"
   },
   "media": [
+    "images/cover.png",
     "images/goals.png",
     "images/settings.png"
   ]
