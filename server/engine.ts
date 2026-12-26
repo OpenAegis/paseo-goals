@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PluginHandlerContext, PluginNotifications, PluginTurnOutcome } from "@getpaseo/plugin/server";
 import { execCommand } from "@getpaseo/plugin/server";
-import type { PaseoAgentSendOptions as SendMessageOptions } from "@getpaseo/client";
 import {
   DEFAULT_MAX_NUDGES,
   GOAL_ITEM_KIND,
@@ -69,6 +68,7 @@ export function initEngine(settings: PluginSettings<typeof goalSettingsSchema>, 
 
 
 type Paseo = PluginHandlerContext["paseo"];
+type SendMessageOptions = Parameters<ReturnType<Paseo["agents"]["ref"]>["send"]>[1];
 
 export async function appendGoalItem(paseo: Paseo, agentId: string, data: GoalItemData): Promise<void> {
   try {

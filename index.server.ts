@@ -184,11 +184,11 @@ export default function contribute(server: PluginServerContext) {
     return { ...request, tools: [...request.tools, ...GOAL_AGENT_TOOLS] };
   });
 
-  server.on("agent.turn_ended", async (event, { paseo }) => {
+  server.addHook("agent.turn.after", async (event, { paseo }) => {
     try {
       await handleTurnEnded(event.agent.id, event.turnId, event.outcome, paseo);
     } catch (error) {
-      console.error(`${LOG_PREFIX} turn_ended handler failed: ${String(error)}`);
+      console.error(`${LOG_PREFIX} agent.turn.after handler failed: ${String(error)}`);
     }
   });
 

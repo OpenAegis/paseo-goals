@@ -1,4 +1,4 @@
-// FIRST import — sets GOAL_COMMAND_STATE_FILE before state.ts evaluates.
+// FIRST import — isolate both state paths before state.ts evaluates.
 // See test-state-setup.ts for why this must not live in this file.
 import { TEST_STATE_DIR } from "./test-state-setup";
 import { writeFileSync as _writeFile } from "node:fs";
@@ -146,14 +146,14 @@ import { join } from "node:path";
 
 /** Reset the shared state file and the module's in-memory cache between tests. */
 async function freshStateEnv(): Promise<{ file: string; dir: string }> {
-  _writeFile(process.env.GOAL_COMMAND_STATE_FILE!, JSON.stringify({ version: 1, goals: {} }));
+  _writeFile(process.env.GOALS_STATE_FILE!, JSON.stringify({ version: 1, goals: {} }));
   // The module caches in-memory; re-seeding is not possible through the
   // public API, so tests clear by removing every goal. Deterministic: all
   // tests run sequentially in one file.
   for (const goal of await sharedState.listGoals()) {
     await sharedState.removeGoal(goal.agentId);
   }
-  return { file: process.env.GOAL_COMMAND_STATE_FILE!, dir: TEST_STATE_DIR };
+  return { file: process.env.GOALS_STATE_FILE!, dir: TEST_STATE_DIR };
 }
 
 function importStateFresh() {
