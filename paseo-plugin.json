@@ -15,7 +15,7 @@
     }
   },
   "requirements": {
-    "paseo": ">=0.22.1"
+    "paseo": ">=0.20.3"
   },
   "media": [
     "images/cover.png",

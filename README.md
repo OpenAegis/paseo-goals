@@ -18,7 +18,7 @@ View the [active goal](images/composer-card.png) and [completion card](images/te
 
 ## Install
 
-Use Paseo **0.22.1 or later** and a configured agent. Enable plugins on the daemon you want to use. Paseo plugins run with access to the host, so review the source before enabling one.
+Use Paseo **0.20.3 or later** and a configured agent. Enable plugins on the daemon you want to use. Paseo plugins run with access to the host, so review the source before enabling one.
 
 From the root of a local checkout on that host, run the following commands.
 

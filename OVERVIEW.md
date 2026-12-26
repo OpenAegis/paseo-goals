@@ -6,7 +6,7 @@ For recurring work, send `/goal --every 30m Check the latest build for new error
 
 ## Requirements
 
-Use Paseo 0.22.1 or later with a configured agent. Goals uses your existing provider and needs no separate account or API key. Scheduled runs also require the `paseo` CLI on the daemon's `PATH`.
+Use Paseo 0.20.3 or later with a configured agent. Goals uses your existing provider and needs no separate account or API key. Scheduled runs also require the `paseo` CLI on the daemon's `PATH`.
 
 ## Settings and data
 
