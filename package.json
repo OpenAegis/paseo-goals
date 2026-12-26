@@ -19,6 +19,7 @@
   "devDependencies": {
     "@getpaseo/plugin": "0.22.1",
     "@tanstack/react-query": "^5.90.11",
+    "@types/bun": "1.4.4",
     "@types/node": "^20.9.0",
     "@types/react": "~19.2.0",
     "react": "19.1.0",

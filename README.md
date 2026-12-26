@@ -62,3 +62,9 @@ Scheduled goals are independent of the goal state file: each schedule firing spa
 ## State
 
 Goals persist in `~/.paseo/plugin-state/goals.json` (atomic tmp+rename writes, cached in memory). Override the path with `GOALS_STATE_FILE`.
+
+## Development
+
+Use `bun install --frozen-lockfile`, `bun run typecheck`, and `bun test verify.test.ts`. The test setup redirects both the current and legacy goal files to a temporary directory before loading the engine.
+
+Paseo checks [runtime imports](https://paseo.sh/docs/reference/plugins#runtime-modules) even for type-only dependencies. Derive agent send options from the `paseo` handle in `PluginHandlerContext` from `@getpaseo/plugin/server`. Verify the boundary by loading the plugin on a test daemon with a separate home and checking that `paseo plugin ls goals` reports `running`.

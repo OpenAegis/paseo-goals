@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 // FIRST import — isolate both state paths before state.ts evaluates.
 // See test-state-setup.ts for why this must not live in this file.
 import { TEST_STATE_DIR } from "./test-state-setup";
@@ -6,6 +7,7 @@ import { test, expect } from "bun:test";
 import { parseGoalCommand } from "./shared/parse";
 import { scanGoalMarkers } from "./server/engine";
 import * as sharedState from "./server/state";
+import { buildContinueMessage, buildGoalInstructions, buildScheduledPrompt } from "./server/messages";
 import * as sharedEngine from "./server/engine";
 
 // === cron parse (bug #5) ===
@@ -222,8 +224,7 @@ test("state: concurrent puts both survive", async () => {
 });
 
 // --- messages contract ---
-test("messages: continue message carries objective, counter and tool-hook protocol", async () => {
-  const { buildContinueMessage } = await import("./server/messages.ts");
+test("messages: continue message carries objective, counter and tool-hook protocol", () => {
   const msg = buildContinueMessage({ ...testGoal("x", "ship it"), maxNudges: 5 }, 3);
   expect(msg).toContain('Continue toward the goal: "ship it"');
   expect(msg).toContain("(auto-continue 3/5)");
@@ -232,23 +233,20 @@ test("messages: continue message carries objective, counter and tool-hook protoc
   expect(msg).toContain("NEVER write <goal-complete/>");
 });
 
-test("messages: unlimited counter omits the slash", async () => {
-  const { buildContinueMessage } = await import("./server/messages.ts");
+test("messages: unlimited counter omits the slash", () => {
   const msg = buildContinueMessage({ ...testGoal("x"), maxNudges: 0 }, 7);
   expect(msg).toContain("(auto-continue 7)");
   expect(msg).not.toContain("7/0");
 });
 
-test("messages: instructions never contain CJK (agent-facing English-only)", async () => {
-  const { buildGoalInstructions, buildContinueMessage, buildScheduledPrompt } = await import("./server/messages.ts");
+test("messages: instructions never contain CJK (agent-facing English-only)", () => {
   const cjk = /[一-鿿]/;
   expect(cjk.test(buildGoalInstructions(testGoal("x", "目标中文也行")).replace("目标中文也行", ""))).toBe(false);
   expect(cjk.test(buildContinueMessage(testGoal("x", "目标"), 1).replace("目标", ""))).toBe(false);
   expect(cjk.test(buildScheduledPrompt("x"))).toBe(false);
 });
 
-test("messages: scheduled prompt carries the full protocol", async () => {
-  const { buildScheduledPrompt } = await import("./server/messages.ts");
+test("messages: scheduled prompt carries the full protocol", () => {
   const p = buildScheduledPrompt("deploy watch");
   expect(p).toContain("Objective: deploy watch");
   expect(p).toContain("block_goal tool");
