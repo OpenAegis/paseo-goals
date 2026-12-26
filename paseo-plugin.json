@@ -1,13 +1,22 @@
 {
   "id": "goals",
   "name": "Goals",
-  "description": "Persistent per-agent goals with automatic continuation, lifecycle management, and recurring scheduled goals — all from the /goal slash command.",
+  "description": "Set a goal with /goal and let your Paseo agent keep working across turns, or schedule a fresh run at regular intervals.",
+  "translations": {
+    "zh-CN": {
+      "name": "Goals（目标）",
+      "description": "用 /goal 为 Paseo 智能体设置持续目标，跨轮次自动推进任务，随时暂停或恢复，也可以定时启动新任务。",
+      "media": [
+        "images/zh-CN/goals.png",
+        "images/zh-CN/settings.png"
+      ]
+    }
+  },
   "requirements": {
     "paseo": ">=0.22.1"
   },
   "media": [
-    "images/composer-card.png",
-    "images/terminal-card.png",
+    "images/goals.png",
     "images/settings.png"
   ]
 }

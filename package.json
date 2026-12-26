@@ -5,11 +5,15 @@
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
+    "OVERVIEW.*.md",
+    "README.zh-CN.md",
+    "images/",
     "index.client.tsx",
     "index.server.ts",
     "shared/",
     "server/",
     "client/",
+    "test-state-setup.ts",
     "verify.test.ts"
   ],
   "scripts": {
@@ -27,7 +31,7 @@
     "typescript": "^5.9.3",
     "zod": "^4.4.3"
   },
-  "description": "Paseo plugin: /goal slash command — persistent per-agent goals with auto-continue, plus recurring scheduled goals via paseo schedule",
+  "description": "Set a goal with /goal and let your Paseo agent keep working across turns, or schedule a fresh run at regular intervals.",
   "keywords": [
     "paseo",
     "plugin",
